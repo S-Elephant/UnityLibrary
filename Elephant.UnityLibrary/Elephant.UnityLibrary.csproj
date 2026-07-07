@@ -1,147 +1,26 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+<Project Sdk="Microsoft.NET.Sdk">
+
   <PropertyGroup>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-  </PropertyGroup>
-  <PropertyGroup>
+    <TargetFrameworks>netstandard2.1;net48</TargetFrameworks>
     <LangVersion>9.0</LangVersion>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-    <ProjectGuid>{873E14E0-0D93-4B27-AA95-F18172908CCF}</ProjectGuid>
-    <OutputType>Library</OutputType>
-    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>Elephant.UnityLibrary</RootNamespace>
     <AssemblyName>Elephant.UnityLibrary</AssemblyName>
-    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
-    <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
-    <TargetFrameworkProfile>
-    </TargetFrameworkProfile>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <DebugSymbols>true</DebugSymbols>
-    <DebugType>full</DebugType>
-    <Optimize>false</Optimize>
-    <OutputPath>bin\Debug\</OutputPath>
-    <DefineConstants>DEBUG;TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-    <Prefer32Bit>false</Prefer32Bit>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+
+  <PropertyGroup>
     <NoWarn>1591</NoWarn>
-    <DocumentationFile>bin\Debug\Elephant.UnityLibrary.xml</DocumentationFile>
   </PropertyGroup>
-  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <DebugType>pdbonly</DebugType>
-    <Optimize>true</Optimize>
-    <OutputPath>bin\Release\</OutputPath>
-    <DefineConstants>TRACE</DefineConstants>
-    <ErrorReport>prompt</ErrorReport>
-    <WarningLevel>4</WarningLevel>
-    <Prefer32Bit>false</Prefer32Bit>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <DocumentationFile>bin\Release\Elephant.UnityLibrary.xml</DocumentationFile>
-  </PropertyGroup>
+
   <ItemGroup>
-    <Reference Include="System" />
-    <Reference Include="System.Core" />
-    <Reference Include="System.Xml" />
-    <Reference Include="UnityEditor, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>.\..\UnityEditor.dll</HintPath>
+    <Reference Include="UnityEditor">
+      <HintPath>..\UnityEditor.dll</HintPath>
     </Reference>
-    <Reference Include="UnityEngine, Version=0.0.0.0, Culture=neutral, processorArchitecture=MSIL">
-      <SpecificVersion>False</SpecificVersion>
-      <HintPath>.\..\UnityEngine.dll</HintPath>
+    <Reference Include="UnityEngine">
+      <HintPath>..\UnityEngine.dll</HintPath>
     </Reference>
   </ItemGroup>
-  <ItemGroup>
-    <Compile Include="Audio\AudioMgr2D.cs" />
-    <Compile Include="Audio\AudioConfig.cs" />
-    <Compile Include="Audio\PlaybackLoopModeType.cs" />
-    <Compile Include="Cameras\ResolutionIndependentCamera.cs" />
-    <Compile Include="Cameras\ScaleCameraWithScreenResolution.cs" />
-    <Compile Include="Clockworks\SeasonType.cs" />
-    <Compile Include="Clockworks\VirtualTimeManager.cs" />
-    <Compile Include="Common\StringOperations.cs" />
-    <Compile Include="Core\Singleton.cs" />
-    <Compile Include="Core\SingletonNonPersistent.cs" />
-    <Compile Include="Diagnostics\FpsCounter.cs" />
-    <Compile Include="Extensions\BetweenExtensions.cs" />
-    <Compile Include="Extensions\ColorExtensions.cs" />
-    <Compile Include="Extensions\EnumerableExtensions.cs" />
-    <Compile Include="Extensions\Extensions.cs" />
-    <Compile Include="Cameras\FlyCam.cs" />
-    <Compile Include="Extensions\FloatExtensions.cs" />
-    <Compile Include="Extensions\GameObjectExtensions.cs" />
-    <Compile Include="Extensions\ListExtensions.cs" />
-    <Compile Include="Extensions\RectExtensions.cs" />
-    <Compile Include="Extensions\Texture2DExtensions.cs" />
-    <Compile Include="Extensions\TransformExtensions.cs" />
-    <Compile Include="Extensions\Vectors.cs" />
-    <Compile Include="Extensions\WrapExtensions.cs" />
-    <Compile Include="GeoSystems\Converters\ConverterConstants.cs" />
-    <Compile Include="GeoSystems\Converters\ConverterUtils.cs" />
-    <Compile Include="GeoSystems\Geometry.cs" />
-    <Compile Include="GeoSystems\GeometryLine.cs" />
-    <Compile Include="GeoSystems\GeometryType.cs" />
-    <Compile Include="GeoSystems\GeometryVertex.cs" />
-    <Compile Include="GeoSystems\Interfaces\ILineal.cs" />
-    <Compile Include="GeoSystems\Interfaces\IMultiPolygonal.cs" />
-    <Compile Include="GeoSystems\Interfaces\IPolygonal.cs" />
-    <Compile Include="GeoSystems\Interfaces\IVertex.cs" />
-    <Compile Include="GeoSystems\Lineal.cs" />
-    <Compile Include="GeoSystems\MultiPolygon.cs" />
-    <Compile Include="GeoSystems\Polygon.cs" />
-    <Compile Include="GeoSystems\Renderers\DynamicMeshLinesRenderer.cs" />
-    <Compile Include="GeoSystems\Renderers\GeometryFillRenderer.cs" />
-    <Compile Include="GeoSystems\Renderers\MultiPolygonRenderer.cs" />
-    <Compile Include="GeoSystems\Ring.cs" />
-    <Compile Include="GeoSystems\Surface.cs" />
-    <Compile Include="GeoSystems\Validators\GpsValidator.cs" />
-    <Compile Include="GeoSystems\Validators\RdValidator.cs" />
-    <Compile Include="GeoSystems\Wkts\WktPolygonUtils.cs" />
-    <Compile Include="GeoSystems\Wkts\WktPolygonParser.cs" />
-    <Compile Include="Inputs\LockMouseCursor.cs" />
-    <Compile Include="Logging\ConsoleLoggerUtils.cs" />
-    <Compile Include="Logging\ConsoleLogger.cs" />
-    <Compile Include="Logging\Interfaces\IConsoleLogger.cs" />
-    <Compile Include="Maths\MathConstants.cs" />
-    <Compile Include="Maths\MathRd.cs" />
-    <Compile Include="Maths\RectGeometry.cs" />
-    <Compile Include="Networks\NetworkStatus.cs" />
-    <Compile Include="Other\Billboard.cs" />
-    <Compile Include="Other\CooldownTimer.cs" />
-    <Compile Include="Other\CoroutineStarter.cs" />
-    <Compile Include="Other\DeveloperNotes.cs" />
-    <Compile Include="Other\GizmosUtils.cs" />
-    <Compile Include="Other\IntRangeValue.cs" />
-    <Compile Include="Other\Mail.cs" />
-    <Compile Include="Other\NumberFormatter.cs" />
-    <Compile Include="Other\PrefabInstantiator.cs" />
-    <Compile Include="Other\PrefabReference.cs" />
-    <Compile Include="Other\FloatRangeValue.cs" />
-    <Compile Include="Other\ScenePreloader.cs" />
-    <Compile Include="Other\UndoRedo.cs" />
-    <Compile Include="Other\Utils.cs" />
-    <Compile Include="Other\WorldTexts.cs" />
-    <Compile Include="Pathfinding\AStar2D.cs" />
-    <Compile Include="Pathfinding\Interfaces\IAStar2D.cs" />
-    <Compile Include="Pathfinding\Interfaces\IGridCell2D.cs" />
-    <Compile Include="Properties\AssemblyInfo.cs" />
-    <Compile Include="Securities\Interfaces\INumericObfuscator.cs" />
-    <Compile Include="Securities\NumericObfuscator.cs" />
-    <Compile Include="SpatialAlgorithms\Interfaces\ISpatialHash2D.cs" />
-    <Compile Include="SpatialAlgorithms\Interfaces\ISpatialObject2d.cs" />
-    <Compile Include="SpatialAlgorithms\SpatialHash2d.cs" />
-    <Compile Include="SpatialAlgorithms\SpatialObject2d.cs" />
-    <Compile Include="ThirdParty\OpenStreetMap\ICoordinateConverter.cs" />
-    <Compile Include="ThirdParty\OpenStreetMap\CoordinateConverter.cs" />
-    <Compile Include="ThirdParty\OpenStreetMap\CoordinateConverterUtilities.cs" />
-    <Compile Include="Uguis\SizeLimiter.cs" />
-  </ItemGroup>
-  <ItemGroup />
-  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+
 </Project>

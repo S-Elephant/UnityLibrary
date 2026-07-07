@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Runtime.CompilerServices;
 
 namespace Elephant.UnityLibrary.Other
 {
@@ -21,6 +22,20 @@ namespace Elephant.UnityLibrary.Other
 		public static bool IsEven(float value)
 		{
 			return value % 2 == 0;
+		}
+
+		/// <summary>
+		/// Validates that the enum type has the Flags attribute.
+		/// </summary>
+		/// <typeparam name="TEnumType">Enum type to check.</typeparam>
+		/// <summary>
+		/// Returns true if the enum type has the <see cref="FlagsAttribute"/> [Flags] applied.
+		/// </summary>
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
+		public static bool IsFlaggedType<TEnumType>()
+			where TEnumType : struct, Enum
+		{
+			return Attribute.IsDefined(typeof(TEnumType), typeof(FlagsAttribute));
 		}
 
 		/// <summary>

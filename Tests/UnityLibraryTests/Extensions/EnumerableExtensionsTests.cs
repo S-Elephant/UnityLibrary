@@ -16,7 +16,9 @@ namespace UnityLibraryTests.Extensions
 		public void EmptyGetRandomThrows()
 		{
 			// Arrange.
-			IEnumerable<int> emptyEnumerable = Enumerable.Empty<int>();
+#pragma warning disable SA1010 // Opening square brackets should be spaced correctly. False positive.
+			IEnumerable<int> emptyEnumerable = [];
+#pragma warning restore SA1010 // Opening square brackets should be spaced correctly.
 
 			// Act & Assert.
 			Assert.Throws<InvalidOperationException>(() => emptyEnumerable.GetRandom());
