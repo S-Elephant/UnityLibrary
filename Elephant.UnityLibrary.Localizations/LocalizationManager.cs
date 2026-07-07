@@ -28,6 +28,7 @@ namespace Elephant.UnityLibrary.Localizations
 	/// <para>You may override this class and use your own class if you need to change settings or behaviour
 	/// like for example the <see cref="DefaultLanguageKey"/>.</para>
 	/// </example>
+	[System.Obsolete("Use Unity's built-in com.unity.localization instead.")]
 	public class LocalizationManager : MonoBehaviour
 	{
 		/// <summary>

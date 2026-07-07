@@ -69,6 +69,27 @@ namespace Elephant.UnityLibrary.Common
 		}
 
 		/// <summary>
+		/// Counts the number of Unicode characters (code points) in a string.
+		/// </summary>
+		/// <param name="value">String to count characters in.</param>
+		/// <returns>Number of Unicode characters in the string.</returns>
+		public static int CountUnicodeCharacters(string value)
+		{
+			// Sanity check.
+			if (value == null)
+				throw new ArgumentNullException(nameof(value));
+
+			int count = 0;
+			for (int i = 0; i < value.Length; i++)
+			{
+				// Skip low surrogates (they're part of a pair).
+				if (!char.IsLowSurrogate(value[i]))
+					count++;
+			}
+			return count;
+		}
+
+		/// <summary>
 		/// Encloses <paramref name="value"/> with <paramref name="encloser"/>. Will do nothing if its already encased in <paramref name="encloser"/>.
 		/// </summary>
 		public static string EncloseByIfNotAlready(string value, char encloser)
@@ -189,6 +210,92 @@ namespace Elephant.UnityLibrary.Common
 		public static IEnumerable<string> SplitByNewLine(string value, StringSplitOptions stringSplitOptions = StringSplitOptions.None)
 		{
 			return value.Split(NewLineDelimiters, stringSplitOptions);
+		}
+
+		/// <summary>
+		/// Takes the first N characters from a string.
+		/// </summary>
+		/// <param name="value">Input string to take characters from.</param>
+		/// <param name="length">Number of characters to take from the start.</param>
+		/// <returns>
+		/// First <paramref name="length"/> characters of the string.
+		/// Returns the full string if <paramref name="length"/> exceeds the string length.
+		/// Returns the original string if null or empty.
+		/// </returns>
+		/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="length"/> is negative.</exception>
+		public static string TakeFirst(this string value, int length)
+		{
+			if (string.IsNullOrEmpty(value))
+				return value;
+
+			if (length < 0)
+				throw new ArgumentOutOfRangeException(nameof(length), "Length cannot be negative.");
+
+			// Count actual Unicode characters and find the end index
+			int charCount = 0;
+			int index = 0;
+
+			while (index < value.Length && charCount < length)
+			{
+				// Check if this is a high surrogate (start of surrogate pair)
+				if (char.IsHighSurrogate(value[index]) && index + 1 < value.Length && char.IsLowSurrogate(value[index + 1]))
+				{
+					index += 2; // Skip the entire surrogate pair
+				}
+				else
+				{
+					index += 1; // Skip single character
+				}
+				charCount++;
+			}
+
+			return value.Substring(0, index);
+		}
+
+		/// <summary>
+		/// Takes the last N characters from a string.
+		/// </summary>
+		/// <param name="value">Input string to take characters from.</param>
+		/// <param name="length">Number of characters to take from the end.</param>
+		/// <returns>
+		/// last <paramref name="length"/> characters of the string.
+		/// Returns the full string if <paramref name="length"/> exceeds the string length.
+		/// Returns the original string if null or empty.
+		/// </returns>
+		/// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="length"/> is negative.</exception>
+		public static string TakeLast(this string value, int length)
+		{
+			// Handle null/empty gracefully
+			if (string.IsNullOrEmpty(value))
+				return value;
+
+			if (length < 0)
+				throw new ArgumentOutOfRangeException(nameof(length), "Length cannot be negative.");
+
+			// Count total Unicode characters (code points)
+			int totalChars = CountUnicodeCharacters(value);
+
+			// If length exceeds total characters, return full string
+			if (length >= totalChars)
+				return value;
+
+			// Walk from the end to find the start position
+			int charsFound = 0;
+			int index = value.Length;
+
+			while (index > 0 && charsFound < length)
+			{
+				index--;
+
+				// Check if we're at a low surrogate (second half of a surrogate pair)
+				if (char.IsLowSurrogate(value[index]) && index > 0 && char.IsHighSurrogate(value[index - 1]))
+				{
+					index--; // Skip the high surrogate too
+				}
+				charsFound++;
+			}
+
+			return value.Substring(index);
 		}
 
 		/// <summary>

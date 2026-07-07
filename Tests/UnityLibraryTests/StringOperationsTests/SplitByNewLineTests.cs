@@ -18,7 +18,7 @@ namespace UnityLibraryTests.StringOperationsTests
 
 			IEnumerable<string> splitValues = StringOperations.SplitByNewLine(originalValue);
 
-			Assert.Equal(new List<string> { "a", "b", "c" }, splitValues);
+			Assert.Equal(["a", "b", "c"], splitValues);
 		}
 
 		/// <summary>
@@ -32,7 +32,7 @@ namespace UnityLibraryTests.StringOperationsTests
 
 			IEnumerable<string> splitValues = StringOperations.SplitByNewLine(originalValue);
 
-			Assert.Equal(new List<string> { "a", "b", "c" }, splitValues);
+			Assert.Equal(["a", "b", "c"], splitValues);
 		}
 
 		/// <summary>
@@ -46,7 +46,7 @@ namespace UnityLibraryTests.StringOperationsTests
 
 			IEnumerable<string> splitValues = StringOperations.SplitByNewLine(originalValue);
 
-			Assert.Equal(new List<string> { "a", "b", "c" }, splitValues);
+			Assert.Equal(["a", "b", "c"], splitValues);
 		}
 
 		/// <summary>
@@ -60,7 +60,7 @@ namespace UnityLibraryTests.StringOperationsTests
 
 			IEnumerable<string> splitValues = StringOperations.SplitByNewLine(originalValue, StringSplitOptions.RemoveEmptyEntries);
 
-			Assert.Equal(new List<string> { "a", "b", "c" }, splitValues);
+			Assert.Equal(["a", "b", "c"], splitValues);
 		}
 	}
 }

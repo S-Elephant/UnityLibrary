@@ -237,6 +237,23 @@ public static bool IsLast<TSource>(this IEnumerable<TSource> source, TSource ite
 public static bool AreAllItemsUnique<TSource>(this IEnumerable<TSource>? source);
 ```
 
+## Enum
+
+```c#
+// Adds the specified flags to the enum value.
+public static TEnum AddFlags<TEnum>(this TEnum value, TEnum flags);
+
+// Returns true if the enum type has the [Flags] attribute applied.
+public static bool IsFlagged<TEnumType>(this TEnumType value);
+
+// Removes the specified flags from the enum value.
+public static TEnum RemoveFlags<TEnum>(this TEnum value, TEnum flags);
+
+// Toggles the specified flags on the enum value.
+public static TEnum ToggleFlags<TEnum>(this TEnum value, TEnum flags);
+```
+
+
 ## Float
 
 ```c#
@@ -253,11 +270,21 @@ public static bool IsRoughlyZero(this float value, float tolerance = MathConstan
 public static bool IsNotRoughlyZero(this float value, float tolerance = MathConstants.SafeGameTolerance)
 ```
 
-
-
 ## GameObject
 
 ```c#
+// Adds a component if it doesn't already exist on the GameObject.
+public static TComponent AddComponentIfMissing<TComponent>(this GameObject gameObject);
+
+// Adds a component of type <typeparamref name="TComponent"/> if it doesn't already exist on its children.
+public static TComponent AddComponentIfMissingInChildrenRecursive<TComponent>(this GameObject gameObject, bool includeInactive = false);
+
+// Returns a list of all immediate child GameObjects in order.
+public static List<GameObject> ChildGameObjects(this Transform parent);
+
+/// Returns a list of all immediate child Transforms in order.
+public static List<Transform> Children(this Transform parent);
+
 // Sets GameObject to inactive and then destroys it.
 public static void DeactivateAndDestroy(this GameObject gameObject, float t = 0f);
 
@@ -267,8 +294,35 @@ public static void DeactivateAndDestroyAllChildren(this GameObject parent, float
 // Destroys only the children of the GameObject.
 public static void DestroyAllChildren(this GameObject parent, float t = 0f);
 
+// Deactivates the gameObject and then destroys it immediately.
+public static void DeactivateAndDestroyImmediately(this GameObject gameObject);
+
 // Finds the first child GameObject by name.
 public static GameObject? FirstChildByName(this GameObject parent, string childName, bool findRecursive = false, bool isCaseSensitive = true, bool includeInactive = true);
+
+// Finds the first child GameObject by partial name.
+public static GameObject? FirstChildByPartialName(this GameObject parent, string childName, bool findRecursive = false, bool isCaseSensitive = true, bool includeInactive = true);
+
+// Returns the full hierarchy path of the GameObject.
+public static string FullHierarchyPath(this GameObject gameObject, string separator = "/", bool includeLeadingSeparator = false, int maxDepth = -1);
+
+// Gets a component from the parents (and optionally itself) up to a maximum depth.
+public static TCompoment? GetComponentInParents<TCompoment>(this GameObject gameObject, int maxDepth = -1, bool includeSelf = true, bool includeInactive = false);
+
+// Checks if the GameObject or any of its parents have the specified tag. Excludes siblings; only checks the Transform itself and its parent hierarchy.
+public static bool HasTagInParents(this GameObject startGameObject, string tag, bool includeSelf = false);
+
+// Checks if the GameObject or any of its parents have any of the specified tags. Excludes siblings; only checks the Transform itself and its parent hierarchy.
+public static bool HasAnyTagsInParents(this GameObject startGameObject, bool includeSelf = false, params string[] tags);
+
+// Replaces the layer of all descendants recursively.
+public static void ReplaceAllLayersInChildren(this GameObject gameObject, int newLayerId, int layerIdToReplace = -1, int maxDepth = -1, bool includeSelf = true);
+
+// Sets its childs to static or not static, up to a maximum depth.
+public static void SetChildrenStatic(this GameObject gameObject, bool makeItStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true);
+
+/// Sets its parents to static or not static, up to a maximum depth.
+public static void SetParentsStatic(this GameObject gameObject, bool isStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true);
 ```
 
 ## General
@@ -318,6 +372,27 @@ public static Rect Combine(this IEnumerable<Rect>? rects);
 ## Transform
 
 ```c#
+// Activate all children of a Transform by setting them active.
+public static Transform ActivateAllChildren(this Transform transform, bool activateSelf = false);
+
+// Activate all children of a Transform by setting them active. Is recursive; it affects all descendants of the Transform.
+public static Transform ActivateAllChildrenRecursive(this Transform startTransform, bool activateSelf = false);
+
+// Activates the Transform and all its parent Transforms by setting them active, moving up the hierarchy until the root is reached.
+public static Transform ActivateAllParents(this Transform startTransform, bool activateSelf = false);
+
+// Returns a list of all immediate child GameObjects in order.
+public static List<GameObject> ChildGameObjects(this Transform parent);
+
+/// Returns a list of all immediate child Transforms in order.
+public static List<Transform> Children(this Transform parent);
+
+// Deactivates all children of a Transform by setting them inactive.
+public static Transform DeactivateAllChildren(this Transform transform, bool deactivateSelf = false);
+
+// Deactivates all children of a Transform by setting them inactive. Is recursive; it affects all descendants of the Transform.
+public static Transform DeactivateAllChildrenRecursive(this Transform transform, bool deactivateSelf = false);
+
 // Sets GameObject of this Transform to inactive and then destroys it.
 public static void DeactivateAndDestroy(this Transform transform, float t = 0f);
 
@@ -329,6 +404,105 @@ public static void DestroyAllChildren(this Transform parent, float t = 0f);
 
 // Finds the first child Transform by name.
 public static Transform? FirstChildByName(this Transform parent, string childName, bool findRecursive = false, bool isCaseSensitive = true, bool includeInactive = true);
+
+// Scale flip extensions.
+public static void FlipX(this Transform transform);
+public static void FlipY(this Transform transform);
+public static void FlipZ(this Transform transform);
+public static void FlipXY(this Transform transform);
+public static void FlipXZ(this Transform transform);
+public static void FlipYZ(this Transform transform);
+
+// Returns the full hierarchy path of the Transform.
+public static string FullHierarchyPath(this Transform transform, string separator = "/", bool includeLeadingSeparator = false, int maxDepth = -1);
+
+// Gets a component from the parents (and optionally itself) up to a maximum depth.
+public static TCompoment? GetComponentInParents<TCompoment>(this Transform transform, int maxDepth = -1, bool includeSelf = true, bool includeInactive = false);
+
+// Checks if the Transform or any of its parents have the specified tag. Excludes siblings; only checks the Transform itself and its parent hierarchy.
+public static bool HasTagInParents(this Transform startTransform, string tag, bool includeSelf = false);
+
+// Checks if the Transform or any of its parents have any of the specified tags. Excludes siblings; only checks the Transform itself and its parent hierarchy.
+public static bool HasAnyTagsInParents(this Transform startTransform, bool includeSelf = false, params string[] tags);
+
+// Replaces the layer of all descendants recursively.
+public static void ReplaceAllLayersInChildren(this Transform startTransform, int newLayerId, int layerIdToReplace = -1, int maxDepth = -1, bool includeSelf = true);
+
+// Reset extensions.
+public static void ResetLocalPosition(this Transform transform);
+public static void ResetLocalRotation(this Transform transform);
+public static void ResetLocalScale(this Transform transform);
+public static void ResetPosition(this Transform transform);
+public static void ResetRotation(this Transform transform);
+
+// Rotation extensions.
+public static void RotateAroundLocalX(this Transform transform, float angle);
+public static void RotateAroundLocalXY(this Transform transform, float xAngle, float yAngle);
+public static void RotateAroundLocalXZ(this Transform transform, float xAngle, float zAngle);
+public static void RotateAroundLocalY(this Transform transform, float angle);
+public static void RotateAroundLocalYZ(this Transform transform, float yAngle, float zAngle);
+public static void RotateAroundLocalZ(this Transform transform, float angle);
+public static void RotateAroundX(this Transform transform, float angle);
+public static void RotateAroundXY(this Transform transform, float xAngle, float yAngle);
+public static void RotateAroundXZ(this Transform transform, float xAngle, float zAngle);
+public static void RotateAroundY(this Transform transform, float angle);
+public static void RotateAroundYZ(this Transform transform, float yAngle, float zAngle);
+public static void RotateAroundZ(this Transform transform, float angle);
+
+
+// Sets its childs to static or not static, up to a maximum depth.
+public static void SetChildrenStatic(this Transform startTransform, bool makeItStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true);
+
+/// Sets its parents to static or not static, up to a maximum depth.
+public static void SetParentsStatic(this Transform startTransform, bool isStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true);
+
+// Reset the position, rotation, and scale to their default values.
+public static void ResetAll(this Transform transform);
+
+// Reset the local position, local rotation, and local scale to their default values.
+public static void ResetAllLocal(this Transform transform);
+
+// Set extensions.
+public static void SetLocalX(this Transform transform, float x);
+public static void SetLocalXY(this Transform transform, float x, float y);
+public static void SetLocalXZ(this Transform transform, float x, float z);
+public static void SetLocalY(this Transform transform, float y);
+public static void SetLocalYZ(this Transform transform, float y, float z);
+public static void SetLocalZ(this Transform transform, float z);
+public static void SetX(this Transform transform, float x);
+public static void SetXY(this Transform transform, float x, float y);
+public static void SetXZ(this Transform transform, float x, float z);
+public static void SetY(this Transform transform, float y);
+public static void SetYZ(this Transform transform, float y, float z);
+public static void SetZ(this Transform transform, float z);
+
+// Scale extensions.
+public static void SetLocalScaleX(this Transform transform, float x);
+public static void SetLocalScaleXY(this Transform transform, float x, float y);
+public static void SetLocalScaleXZ(this Transform transform, float x, float z);
+public static void SetLocalScaleY(this Transform transform, float y);
+public static void SetLocalScaleYZ(this Transform transform, float y, float z);
+public static void SetLocalScaleZ(this Transform transform, float z);
+public static void SetScaleX(this Transform transform, float x);
+public static void SetScaleXY(this Transform transform, float x, float y);
+public static void SetScaleXZ(this Transform transform, float x, float z);
+public static void SetScaleY(this Transform transform, float y);
+public static void SetScaleYZ(this Transform transform, float y, float z);
+public static void SetScaleZ(this Transform transform, float z);
+
+// Translate extensions.
+public static void TranslateX(this Transform transform, float x);
+public static void TranslateXLocal(this Transform transform, float x);
+public static void TranslateXY(this Transform transform, float x, float y);
+public static void TranslateXYLocal(this Transform transform, float x, float y);
+public static void TranslateXZ(this Transform transform, float x, float z);
+public static void TranslateXZLocal(this Transform transform, float x, float z);
+public static void TranslateY(this Transform transform, float y);
+public static void TranslateYLocal(this Transform transform, float y);
+public static void TranslateYZ(this Transform transform, float y, float z);
+public static void TranslateYZLocal(this Transform transform, float y, float z);
+public static void TranslateZ(this Transform transform, float z);
+public static void TranslateZLocal(this Transform transform, float z);
 ```
 
 ## Vector
@@ -601,6 +775,7 @@ NetworkStatus.HasReachableInternetConnection()
 StringOperations.CapitalizeFirstChar(string stringToCapitalize)
 StringOperations.CapitalizeFirstCharNullable(string? stringToCapitalize)
 StringOperations.ConvertToBool(string? value) // Accepts: "true", "True", "false", "False", 1, 0, "", <null>
+StringOperations.CountUnicodeCharacters(string value)
 StringOperations.EncloseByIfNotAlready(string value, char encloser)
 StringOperations.Join(char separatorChar, params string?[] stringsToCombine)
 StringOperations.JoinWithLeading(char separatorChar, params string?[] stringsToCombine)
@@ -609,6 +784,8 @@ StringOperations.JoinWithLeadingAndTrailing(char separatorChar, params string?[]
 StringOperations.RemoveSubstringFromString(string source, string substringToRemove)
 StringOperations.RemoveSubstringsFromString(string source, IEnumerable<string> substringsToRemove)
 StringOperations.SplitByNewLine(string value, StringSplitOptions stringSplitOptions = StringSplitOptions.None)
+StringOperations.TakeFirst(this string value, int length)
+StringOperations.TakeLast(this string value, int length)
 StringOperations.ToTitleCase(string stringToTitleCase)
 StringOperations.ToTitleCaseNullable(string? stringToTitleCase)
 ```
@@ -716,6 +893,11 @@ Unity's uGUI is the built-in system for creating and managing user interfaces in
 
 ![Size Limiter](ReadmeResources/SizeLimiter.jpg)
 
+## CanvasGroupFader
+
+Fades a `CanvasGroup` in/out with optional easing and optional automatic `interactable` toggling.
+
+
 # FAQ
 
 ### Q: I don't see any logs in the console.
@@ -750,7 +932,9 @@ LogEnabled = true;
 - **PrefabInstantiator**: Contains alternative ways to instantiate prefabs.
 - **PrefabReference**: A simple MonoBehaviour with a prefab reference.
 - **ScenePreloader**: Preloads scenes to reduce user loading times.
+- **SimpleDontDestroyOnLoad**: Marks the GameObject that this attached onto as persistent across scene loads.
 - **UndoRedo**: A complete generic undo and redo manager.
+- **Utils**: Utility library.
 
 # For Developers
 
@@ -764,3 +948,10 @@ If you need updated versions of the **UnityEditor.dll** and **UnityEngine.dll** 
 # Version History
 
 There isn't any. I currently don't keep a version history for this project.
+
+# Upgrade instructions
+
+## Version 3.x &rarr; version 4.x
+
+- `CoroutineStarter` namespace moved from `Elephant.UnityLibrary.Other` &rarr; `Elephant.UnityLibrary.Coroutines`. Update your usings to reflect this.
+- Removed the List `AddIfNotExists()`. Use `AddUnique()` instead.

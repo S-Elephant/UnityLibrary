@@ -8,7 +8,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
 
-namespace Elephant.UnityLibrary.Other
+namespace Elephant.UnityLibrary.Coroutines
 {
 	/// <summary>
 	/// Tracks and manages <see cref="Coroutine"/>s.

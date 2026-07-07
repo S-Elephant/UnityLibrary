@@ -38,18 +38,6 @@ namespace Elephant.UnityLibrary.Extensions
 		}
 
 		/// <summary>
-		/// Add <paramref name="itemToAdd"/> only if it doesn't already
-		/// exist in <paramref name="list"/>.
-		/// Modifies the <paramref name="list"/>.
-		/// </summary>
-		[Obsolete("Use AddUnique() instead.")]
-		public static void AddIfNotExists<T>(this List<T> list, T itemToAdd)
-		{
-			if (!list.Contains(itemToAdd))
-				list.Add(itemToAdd);
-		}
-
-		/// <summary>
 		/// Add <paramref name="itemToAdd"/> only if it doesn't already exist
 		/// in <paramref name="list"/>.
 		/// Modifies the <paramref name="list"/>.

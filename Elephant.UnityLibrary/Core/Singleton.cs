@@ -3,80 +3,88 @@
 namespace Elephant.UnityLibrary.Core
 {
 	/// <summary>
-	/// Inherit from this base class to create a singleton.
-	/// Example: public class MyClassName : <![CDATA[Singleton<MyClassName> {}]]>
-	/// This script will not prevent non singleton constructors from being used in your derived classes. To prevent this, add a protected constructor to each derived class.
-	/// When Unity quits it destroys objects in a random order and this can create issues for singletons. So we prevent access to the singleton instance when the application quits to prevent problems.
+	/// Simple Singleton implementation for MonoBehaviour classes.
 	/// </summary>
-	public class Singleton<T> : MonoBehaviour
-		where T : MonoBehaviour
+	[DefaultExecutionOrder(-10000)] // Causes this script to run very early.
+	public class Singleton<TSingleton> : MonoBehaviour
+		where TSingleton : MonoBehaviour
 	{
-		// Check to see if we're about to be destroyed.
-		private static bool _shuttingDown = false;
-
-		private static readonly object Lock = new();
+		/// <inheritdoc cref="Instance"/>
+		private protected static TSingleton _instance = null!;
 
 		/// <summary>
-		/// Access singleton instance through this propriety.
+		/// Singleton instance.
 		/// </summary>
-		private static T _instance;
-
-		/// <summary>
-		/// Access singleton instance through this propriety.
-		/// </summary>
-		public static T Instance
+		public static TSingleton Instance
 		{
+			[System.Diagnostics.DebuggerStepThrough]
 			get
 			{
-				if (_shuttingDown)
+				if (_instance == null)
 				{
-					Debug.LogWarning("[Singleton] Instance '" + typeof(T) + "' already destroyed. Returning null.");
-					return null;
-				}
+					// No instance present, this shouldn't happen! Try to find one in the scene.
+					_instance = FindFirstObjectByType<TSingleton>();
 
-				lock (Lock)
-				{
 					if (_instance == null)
 					{
-						// Search for existing instance.
-						_instance = (T)FindObjectOfType(typeof(T));
-
-						// Create new instance if one doesn't already exist.
-						if (_instance == null)
+						if (wasAssignedOnce)
 						{
-							// Need to create a new GameObject to attach the singleton to.
-							GameObject singletonObject = new GameObject();
-							_instance = singletonObject.AddComponent<T>();
-							singletonObject.name = typeof(T).ToString() + "_Singleton";
-
-							// Make instance persistent.
-							DontDestroyOnLoad(singletonObject);
+							// No instance found, it's still null. It was assigned before but now it's gone, this is a critical error!
+							Debug.LogError($"A singleton instance was assigned from \"{_instance!.gameObject.name}\" from the scene because it was null.");
+							return null!;
+						}
+						else
+						{
+							// No instance found, it's still null. It was also never assigned before, this is a critical error!
+							wasAssignedOnce = true;
+							Debug.LogError($"[CRITICAL] An instance of type {typeof(TSingleton)} is needed in the scene but there's none. Ignoring.");
+							return null!;
 						}
 					}
 
-					return _instance;
+					Debug.LogWarning($"Singleton: No instance of {typeof(TSingleton)} was found in the scene. An instance was assigned from \"{_instance.gameObject.name}\". This shouldn't happen.");
 				}
+
+				return _instance;
 			}
 		}
 
-#pragma warning disable S2696
+		/// <summary>
+		/// Returns true if the singleton instance exists, false otherwise.
+		/// </summary>
+		public static bool HasInstance => _instance != null;
 
 		/// <summary>
-		/// Application quit.
+		/// Is true if the singleton instance was assigned at least once.
 		/// </summary>
-		private void OnApplicationQuit()
+		private static bool wasAssignedOnce;
+
+		/// <summary>Awake.</summary>
+		protected virtual void Awake()
 		{
-			_shuttingDown = true;
+			if (_instance == null)
+			{
+				_instance = (TSingleton)(MonoBehaviour)this;
+				wasAssignedOnce = true;
+			}
+			else
+			{
+				Debug.LogError($"Singleton: Multiple instances of {typeof(TSingleton)} detected! Aborted assigning new singleton instance. The current instance is on {_instance.gameObject.name}.");
+			}
 		}
 
-		/// <summary>
-		/// Destroy.
-		/// </summary>
-		private void OnDestroy()
+		/// <summary>On destroy.</summary>
+		protected virtual void OnDestroy()
 		{
-			_shuttingDown = true;
+			try
+			{
+				_instance = null!;
+				wasAssignedOnce = false;
+			}
+			catch
+			{
+				// Ignore.
+			}
 		}
-
-#pragma warning restore S2696
 	}
 }
