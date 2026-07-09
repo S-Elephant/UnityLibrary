@@ -3,16 +3,29 @@
   <PropertyGroup>
     <TargetFrameworks>netstandard2.1;net48</TargetFrameworks>
     <LangVersion>9.0</LangVersion>
-    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <RootNamespace>Elephant.UnityLibrary</RootNamespace>
     <AssemblyName>Elephant.UnityLibrary</AssemblyName>
+    <Version>4.1.0</Version>
+    <AssemblyVersion>4.1.0.0</AssemblyVersion>
+    <FileVersion>4.1.0.0</FileVersion>
+    <AssemblyTitle>Elephants Unity Library</AssemblyTitle>
+    <Copyright>Copyright © 2020</Copyright>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
 
   <PropertyGroup>
     <NoWarn>1591</NoWarn>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Runtime.InteropServices.ComVisibleAttribute">
+      <_Parameter1>false</_Parameter1>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Runtime.InteropServices.GuidAttribute">
+      <_Parameter1>873e14e0-0d93-4b27-aa95-f18172908ccf</_Parameter1>
+    </AssemblyAttribute>
+  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="UnityEditor">
