@@ -13,6 +13,17 @@ namespace Elephant.UnityLibrary.Core
 		private protected static TSingleton _instance = null!;
 
 		/// <summary>
+		/// Is true if the singleton instance was assigned at least once.
+		/// </summary>
+		private static bool wasAssignedOnce;
+
+		/// <summary>
+		/// Behavior to apply when another singleton instance is
+		/// loaded while <see cref="Instance"/> isn't null.
+		/// </summary>
+		public SingletonDuplicateBehaviorType SingletonDuplicateBehavior = SingletonDuplicateBehaviorType.KeepOldInstance;
+
+		/// <summary>
 		/// Singleton instance.
 		/// </summary>
 		public static TSingleton Instance
@@ -54,11 +65,6 @@ namespace Elephant.UnityLibrary.Core
 		/// </summary>
 		public static bool HasInstance => _instance != null;
 
-		/// <summary>
-		/// Is true if the singleton instance was assigned at least once.
-		/// </summary>
-		private static bool wasAssignedOnce;
-
 		/// <summary>Awake.</summary>
 		protected virtual void Awake()
 		{
@@ -69,13 +75,18 @@ namespace Elephant.UnityLibrary.Core
 			}
 			else
 			{
-				Debug.LogError($"Singleton: Multiple instances of {typeof(TSingleton)} detected! Aborted assigning new singleton instance. The current instance is on {_instance.gameObject.name}.");
+				HandleDuplicateInstance();
 			}
 		}
 
 		/// <summary>On destroy.</summary>
 		protected virtual void OnDestroy()
 		{
+			if (_instance != (TSingleton)(MonoBehaviour)this)
+			{
+				return;
+			}
+
 			try
 			{
 				_instance = null!;
@@ -84,6 +95,35 @@ namespace Elephant.UnityLibrary.Core
 			catch
 			{
 				// Ignore.
+			}
+		}
+
+		/// <summary>
+		/// Applies the configured behavior for a newly loaded duplicate singleton instance.
+		/// </summary>
+		private void HandleDuplicateInstance()
+		{
+			switch (SingletonDuplicateBehavior)
+			{
+				case SingletonDuplicateBehaviorType.KeepOldInstance:
+					// Do nothing.
+					break;
+				case SingletonDuplicateBehaviorType.KeepOldInstanceAndLogError:
+					Debug.LogError($"Singleton: Multiple instances of {typeof(TSingleton)} detected! Aborted assigning new singleton instance. The current instance is on {_instance.gameObject.name}.");
+					break;
+				case SingletonDuplicateBehaviorType.UseNewInstance:
+					_instance = (TSingleton)(MonoBehaviour)this;
+					break;
+				case SingletonDuplicateBehaviorType.RemoveBothInstances:
+					TSingleton oldInstance = _instance;
+					_instance = null!;
+					wasAssignedOnce = false;
+					Destroy(oldInstance);
+					Destroy(this);
+					break;
+				default:
+					Debug.LogError($"Singleton: Unknown duplicate behavior type {SingletonDuplicateBehavior}. Aborted assigning new singleton instance.");
+					break;
 			}
 		}
 	}
