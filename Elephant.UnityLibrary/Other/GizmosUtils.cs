@@ -52,5 +52,75 @@ namespace Elephant.UnityLibrary.Other
 
 			DrawRectangle2D(rect.Value, color, z);
 		}
+
+		/// <summary>Draws a capsule collider gizmo in world space by using lines and wire spheres.</summary>
+		/// <param name="capsuleCollider">CapsuleCollider to draw.</param>
+		/// <param name="gizmoColor">
+		/// Optional gizmo color to use or null to use the global Gizmo color.
+		/// Note that the original global Gizmo color is preserved.
+		/// </param>
+		public static void DrawWireCapsuleCollider(CapsuleCollider capsuleCollider, Color? gizmoColor = null)
+		{
+			Transform capsuleTransform = capsuleCollider.transform;
+			Vector3 scale = capsuleTransform.lossyScale;
+			Vector3 absoluteScale = new(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
+			Vector3 localAxis;
+			Vector3 localSideAxis;
+			Vector3 localForwardAxis;
+			float axisScale;
+			float radialScale;
+
+			switch (capsuleCollider.direction)
+			{
+				case 0:
+					localAxis = Vector3.right;
+					localSideAxis = Vector3.up;
+					localForwardAxis = Vector3.forward;
+					axisScale = absoluteScale.x;
+					radialScale = Mathf.Max(absoluteScale.y, absoluteScale.z);
+					break;
+				case 2:
+					localAxis = Vector3.forward;
+					localSideAxis = Vector3.right;
+					localForwardAxis = Vector3.up;
+					axisScale = absoluteScale.z;
+					radialScale = Mathf.Max(absoluteScale.x, absoluteScale.y);
+					break;
+				default:
+					localAxis = Vector3.up;
+					localSideAxis = Vector3.right;
+					localForwardAxis = Vector3.forward;
+					axisScale = absoluteScale.y;
+					radialScale = Mathf.Max(absoluteScale.x, absoluteScale.z);
+					break;
+			}
+
+			Vector3 worldCenter = capsuleTransform.TransformPoint(capsuleCollider.center);
+			Vector3 worldAxis = capsuleTransform.TransformDirection(localAxis).normalized;
+			Vector3 worldSideAxis = capsuleTransform.TransformDirection(localSideAxis).normalized;
+			Vector3 worldForwardAxis = capsuleTransform.TransformDirection(localForwardAxis).normalized;
+			float worldRadius = capsuleCollider.radius * radialScale;
+			float worldHeight = capsuleCollider.height * axisScale;
+			float cylinderHalfHeight = Mathf.Max(0f, (worldHeight * 0.5f) - worldRadius);
+			Vector3 firstCapCenter = worldCenter + (worldAxis * cylinderHalfHeight);
+			Vector3 secondCapCenter = worldCenter - (worldAxis * cylinderHalfHeight);
+
+			// Gizmo color.
+			Color? originalColor = Gizmos.color;
+			if (gizmoColor != null)
+				Gizmos.color = gizmoColor.Value;
+
+			// Draw.
+			Gizmos.DrawWireSphere(firstCapCenter, worldRadius);
+			Gizmos.DrawWireSphere(secondCapCenter, worldRadius);
+			Gizmos.DrawLine(firstCapCenter + (worldSideAxis * worldRadius), secondCapCenter + (worldSideAxis * worldRadius));
+			Gizmos.DrawLine(firstCapCenter - (worldSideAxis * worldRadius), secondCapCenter - (worldSideAxis * worldRadius));
+			Gizmos.DrawLine(firstCapCenter + (worldForwardAxis * worldRadius), secondCapCenter + (worldForwardAxis * worldRadius));
+			Gizmos.DrawLine(firstCapCenter - (worldForwardAxis * worldRadius), secondCapCenter - (worldForwardAxis * worldRadius));
+
+			// Gizmo color.
+			if (gizmoColor != null)
+				Gizmos.color = (Color)originalColor;
+		}
 	}
 }
