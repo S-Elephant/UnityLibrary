@@ -885,6 +885,14 @@ private void TryToMovePlayer(Vector2Int destinationIndex)
 }
 ```
 
+# Io
+
+```c#
+public static bool TryOpenFolderInOs(string? folderPath, out string? errorMessage, bool normalizeSlashes = true);
+```
+
+
+
 # UGUI
 
 Unity's uGUI is the built-in system for creating and managing user interfaces in Unity games and is the older alternative to the UI Toolkit and is able to use prefabs and custom scripts.
