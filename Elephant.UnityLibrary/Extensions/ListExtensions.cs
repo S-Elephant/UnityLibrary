@@ -28,7 +28,7 @@ namespace Elephant.UnityLibrary.Extensions
 			while (cnt > 1)
 			{
 				cnt--;
-				int k = UnityEngine.Random.Range(0, cnt - 1);
+				int k = _threadRandom.Value.Next(cnt + 1);
 				T value = list[k];
 				list[k] = list[cnt];
 				list[cnt] = value;

@@ -1,9 +1,6 @@
 ﻿#nullable enable
 
-using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Elephant.UnityLibrary.Extensions
@@ -20,11 +17,11 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="startTransform">Transform whose children to show.</param>
 		/// <param name="activateSelf">Whether to activate the <paramref name="startTransform"/> itself.</param>
 		/// <returns>Original <paramref name="startTransform"/> for fluent method chaining.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
 		public static Transform ActivateAllChildren(this Transform startTransform, bool activateSelf = false)
 		{
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			// Activate self if requested.
 			if (activateSelf)
@@ -46,11 +43,11 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="startTransform">Transform whose children to show.</param>
 		/// <param name="activateSelf">Whether to activate the <paramref name="startTransform"/> itself.</param>
 		/// <returns>Original <paramref name="startTransform"/> for fluent method chaining.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
 		public static Transform ActivateAllChildrenRecursive(this Transform startTransform, bool activateSelf = false)
 		{
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			// Activate self if requested.
 			if (activateSelf)
@@ -73,11 +70,11 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="startTransform">Transform to activate along with its parents.</param>
 		/// <param name="activateSelf">Whether to activate the <paramref name="startTransform"/> itself.</param>
 		/// <returns>Original <paramref name="startTransform"/> for fluent method chaining.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
 		public static Transform ActivateAllParents(this Transform startTransform, bool activateSelf = false)
 		{
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			// Activate self if requested.
 			if (activateSelf)
@@ -129,11 +126,11 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="startTransform">Transform whose children to hide.</param>
 		/// <param name="deactivateSelf">Whether to deactivate the <paramref name="startTransform"/> itself.</param>
 		/// <returns>Original <paramref name="startTransform"/> for fluent method chaining.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
 		public static Transform DeactivateAllChildren(this Transform startTransform, bool deactivateSelf = false)
 		{
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			// Deactivate self if requested.
 			if (deactivateSelf)
@@ -155,11 +152,11 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="startTransform">Transform whose children to hide.</param>
 		/// <param name="deactivateSelf">Whether to deactivate the <paramref name="startTransform"/> itself.</param>
 		/// <returns>Original <paramref name="startTransform"/> for fluent method chaining.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when the <paramref name="startTransform"/> is null.</exception>
 		public static Transform DeactivateAllChildrenRecursive(this Transform startTransform, bool deactivateSelf = false)
 		{
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			// Deactivate self if requested.
 			if (deactivateSelf)
@@ -187,7 +184,7 @@ namespace Elephant.UnityLibrary.Extensions
 		public static void DeactivateAndDestroy(this Transform transform, float t = 0f)
 		{
 			transform.gameObject.SetActive(false);
-			UnityEngine.Object.Destroy(transform.gameObject, t);
+			Object.Destroy(transform.gameObject, t);
 		}
 
 		/// <summary>
@@ -211,7 +208,7 @@ namespace Elephant.UnityLibrary.Extensions
 		public static void DestroyAllChildren(this Transform parent, float t = 0f)
 		{
 			for (int i = parent.childCount - 1; i >= 0; i--)
-				GameObject.Destroy(parent.GetChild(i), t);
+				Object.Destroy(parent.GetChild(i), t);
 		}
 
 		/// <summary>
@@ -259,14 +256,14 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="includeLeadingSeparator">If true, includes a leading separator.</param>
 		/// <param name="maxDepth">Maximum number of hierarchy levels to include. 0 returns only this transform, -1 means no limit. Default is -1.</param>
 		/// <returns>A string representing the path (e.g., "Parent/Child/Transform").</returns>
-		/// <exception cref="ArgumentNullException">Thrown when transform or separator is null. Empty separator is allowed.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when transform or separator is null. Empty separator is allowed.</exception>
 		public static string FullHierarchyPath(this Transform transform, string separator = "/", bool includeLeadingSeparator = false, int maxDepth = -1)
 		{
 			// Sanity checks.
 			if (transform == null)
-				throw new ArgumentNullException(nameof(transform));
+				throw new System.ArgumentNullException(nameof(transform));
 			if (separator == null)
-				throw new ArgumentNullException(nameof(separator));
+				throw new System.ArgumentNullException(nameof(separator));
 
 			// If maxDepth == 0, return only this transform's name.
 			if (maxDepth == 0)
@@ -304,13 +301,13 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="includeSelf">If true, includes the Transform itself in the search; if false, starts from the parent.</param>
 		/// <param name="includeInactive">If true, includes inactive GameObjects in the search; if false, only considers active GameObjects.</param>
 		/// <returns>The component if found; otherwise, null.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="transform"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="transform"/> is null.</exception>
 		public static TCompoment? GetComponentInParents<TCompoment>(this Transform transform, int maxDepth = -1, bool includeSelf = true, bool includeInactive = false)
 			where TCompoment : Component
 		{
 			// Sanity check.
 			if (transform == null)
-				throw new ArgumentNullException(nameof(transform));
+				throw new System.ArgumentNullException(nameof(transform));
 
 			Transform current = includeSelf ? transform : transform.parent;
 			int depth = 0;
@@ -339,15 +336,15 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="tag">Case-sensitive tag to search for.</param>
 		/// <param name="includeSelf">If true, checks the Transform itself; if false, only checks parents.</param>
 		/// <returns>True if the tag is found; otherwise, false.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="startTransform"/> is null.</exception>
-		/// <exception cref="ArgumentException">Thrown when <paramref name="tag"/> is null or empty.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentException">Thrown when <paramref name="tag"/> is null or empty.</exception>
 		public static bool HasTagInParents(this Transform startTransform, string tag, bool includeSelf = false)
 		{
 			// Sanity checks.
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 			if (string.IsNullOrEmpty(tag))
-				throw new ArgumentException("Tag cannot be null or empty.", nameof(tag));
+				throw new System.ArgumentException("Tag cannot be null or empty.", nameof(tag));
 
 			// Start from the appropriate point.
 			Transform? current = includeSelf ? startTransform : startTransform.parent;
@@ -371,17 +368,17 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="includeSelf">If true, checks the Transform itself; if false, only checks parents.</param>
 		/// <param name="tags">Case-sensitive tags to search for. Returns false if it's empty.</param>
 		/// <returns>True if any of the tags are found; otherwise, false.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="startTransform"/> is null.</exception>
-		/// <exception cref="ArgumentException">Thrown when <paramref name="tags"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="startTransform"/> is null.</exception>
+		/// <exception cref="System.ArgumentException">Thrown when <paramref name="tags"/> is null.</exception>
 		public static bool HasAnyTagsInParents(this Transform startTransform, bool includeSelf = false, params string[] tags)
 		{
 			// Sanity checks.
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 			if (tags == null || tags.Length == 0)
-				throw new ArgumentException("At least one tag must be provided.", nameof(tags));
+				throw new System.ArgumentException("At least one tag must be provided.", nameof(tags));
 			if (tags == null)
-				throw new ArgumentException("Tags cannot be null.", nameof(tags));
+				throw new System.ArgumentException("Tags cannot be null.", nameof(tags));
 
 			// If there are no tags then return false immediately.
 			if (tags.Length == 0)
@@ -413,12 +410,12 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="layerIdToReplace">Layer ID to replace. If -1, replaces all layers. Default is -1.</param>
 		/// <param name="maxDepth">Maximum depth to traverse. If -1, traverses all descendants. Default is -1.</param>
 		/// <param name="includeSelf">If true, includes the Transform itself. Default is true.</param>
-		/// <exception cref="ArgumentNullException">Thrown when startTransform is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when startTransform is null.</exception>
 		public static void ReplaceAllLayersInChildren(this Transform startTransform, int newLayerId, int layerIdToReplace = -1, int maxDepth = -1, bool includeSelf = true)
 		{
 			// Sanity check.
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			ReplaceAllLayersInChildrenRecursive(startTransform, newLayerId, layerIdToReplace, maxDepth, 0, includeSelf);
 		}
@@ -486,12 +483,12 @@ namespace Elephant.UnityLibrary.Extensions
 		/// If <paramref name="includeSelf"/> is false then 0 = the children of its first child.</param>
 		/// <param name="includeSelf">If true, includes the GameObject itself. Default is true.</param>
 		/// <param name="includeInactive">If true, includes inactive GameObjects. Default is true.</param>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject is null.</exception>
 		public static void SetChildrenStatic(this Transform startTransform, bool makeItStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true)
 		{
 			// Sanity check.
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			// Get all descendants.
 			Transform[] allTransforms = startTransform.GetComponentsInChildren<Transform>(includeInactive);
@@ -530,11 +527,11 @@ namespace Elephant.UnityLibrary.Extensions
 		/// If <paramref name="includeSelf"/> is false then 0 = the children of its first parent.</param>
 		/// <param name="includeSelf">If true, includes the GameObject itself. Default is true.</param>
 		/// <param name="includeInactive">If true, includes inactive GameObjects. Default is true.</param>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject is null.</exception>
 		public static void SetParentsStatic(this Transform startTransform, bool isStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true)
 		{
 			if (startTransform == null)
-				throw new ArgumentNullException(nameof(startTransform));
+				throw new System.ArgumentNullException(nameof(startTransform));
 
 			Transform current = includeSelf ? startTransform : startTransform.parent;
 			int depth = 0;

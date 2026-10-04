@@ -88,6 +88,9 @@ namespace Elephant.UnityLibrary.Coroutines
 		/// </summary>
 		public readonly Dictionary<string, CoroutineValue> CoroutineData = new();
 
+		/// <summary>Run identities prevent older completions from untracking a reused name.</summary>
+		private readonly CoroutineRunRegistry _runs = new();
+
 		/// <summary>
 		/// Singleton instance.
 		/// </summary>
@@ -141,12 +144,15 @@ namespace Elephant.UnityLibrary.Coroutines
 		/// </summary>
 		private static void SceneManagerOnSceneUnloaded(Scene scene)
 		{
-			if (Instance.StopAllTrackedOnUnloadScene)
-				Instance.StopAllTrackedCoroutines();
+			if (_instance == null)
+				return;
+
+			if (_instance.StopAllTrackedOnUnloadScene)
+				_instance.StopAllTrackedCoroutines();
 			else
 			{
-				foreach (string mainCategoryToStop in Instance.MainCategoriesToStopOnUnloadScene)
-					Instance.StopTrackedCoroutines(mainCategoryToStop);
+				foreach (string mainCategoryToStop in _instance.MainCategoriesToStopOnUnloadScene.ToArray())
+					_instance.StopTrackedCoroutines(mainCategoryToStop);
 			}
 		}
 
@@ -157,6 +163,9 @@ namespace Elephant.UnityLibrary.Coroutines
 		private void OnDestroy()
 #pragma warning restore IDE0051
 		{
+			if (_instance != this)
+				return;
+
 			try
 			{
 #pragma warning disable S2696 // Ignored because OnDestroy is a Unity event.
@@ -226,7 +235,7 @@ namespace Elephant.UnityLibrary.Coroutines
 		public virtual Coroutine StartCoroutineNamedTracked(Func<IEnumerator> routine, string? coroutineName = null, string mainCategory = UncategorizedValue, string subCategory = UncategorizedValue, bool stopExisting = true, [CallerMemberName] string callerName = "", Action? onComplete = null, params string[] tags)
 #pragma warning restore S3343
 		{
-			if (string.IsNullOrEmpty(coroutineName))
+			if (coroutineName == null || coroutineName.Length == 0)
 			{
 				do
 				{
@@ -237,18 +246,32 @@ namespace Elephant.UnityLibrary.Coroutines
 			else
 			{
 				// Handle existing co-routine.
-				if (IsTrackingCoroutineWithName(coroutineName!))
+				if (IsTrackingCoroutineWithName(coroutineName))
 				{
 					if (stopExisting)
-						StopTrackedCoroutine(coroutineName!);
+						StopTrackedCoroutine(coroutineName);
 					else
-						RemoveCoroutineByName(coroutineName!); // Don't stop but but stop tracking it instead.
+						RemoveCoroutineByName(coroutineName); // Don't stop but but stop tracking it instead.
 				}
 			}
 
-			Coroutine actualStartedCoroutine = Instance.StartCoroutine(InternalCoroutine(routine(), coroutineName!, onComplete)); // Note that the routine() parameter also starts the routine.
+			IEnumerator actualRoutine = routine();
+			object runIdentity = _runs.Begin(coroutineName);
+			Coroutine actualStartedCoroutine;
+			try
+			{
+				actualStartedCoroutine = Instance.StartCoroutine(InternalCoroutine(actualRoutine, coroutineName, runIdentity, onComplete));
+			}
+			catch
+			{
+				if (_runs.IsCurrent(coroutineName, runIdentity))
+					_runs.Remove(coroutineName);
+				throw;
+			}
+			if (!_runs.IsCurrent(coroutineName, runIdentity))
+				return actualStartedCoroutine;
 			CoroutineValue newCoroutineValue = new(mainCategory, subCategory, actualStartedCoroutine, callerName, onComplete, tags);
-			CoroutineData.Add(coroutineName!, newCoroutineValue);
+			CoroutineData.Add(coroutineName, newCoroutineValue);
 			OnStartTrackingCoroutine?.Invoke(this, newCoroutineValue);
 			TotalTrackedCoroutinesStarted++;
 
@@ -258,10 +281,11 @@ namespace Elephant.UnityLibrary.Coroutines
 		/// <summary>
 		/// This <see cref="Coroutine"/> wrapper is used to detect when the <paramref name="actualStartedRoutine"/> finished.
 		/// </summary>
-		private IEnumerator InternalCoroutine(IEnumerator actualStartedRoutine, string coroutineName, Action? onComplete)
+		private IEnumerator InternalCoroutine(IEnumerator actualStartedRoutine, string coroutineName, object runIdentity, Action? onComplete)
 		{
 			yield return actualStartedRoutine;
-			RemoveCoroutineByName(coroutineName);
+			if (_runs.IsCurrent(coroutineName, runIdentity))
+				RemoveCoroutineByName(coroutineName);
 			onComplete?.Invoke();
 		}
 
@@ -276,7 +300,9 @@ namespace Elephant.UnityLibrary.Coroutines
 			if (!CoroutineData.TryGetValue(coroutineName, out CoroutineValue coroutineToStop))
 				return false;
 
-			if (coroutineToStop.Coroutine != null) // I'm not sure why but it can be null.
+			// Keep the defensive check for externally populated tracking entries.
+			// ReSharper disable once ConditionIsAlwaysTrueOrFalseAccordingToNullableAPIContract
+			if (coroutineToStop.Coroutine != null)
 				StopCoroutine(coroutineToStop.Coroutine);
 			RemoveCoroutineByName(coroutineName);
 			return true;
@@ -296,6 +322,7 @@ namespace Elephant.UnityLibrary.Coroutines
 				return;
 			}
 
+			_runs.Remove(coroutineName);
 			bool exists = CoroutineData.TryGetValue(coroutineName, out CoroutineValue removedCoroutineValue);
 			if (!exists)
 				return;
@@ -333,19 +360,14 @@ namespace Elephant.UnityLibrary.Coroutines
 		{
 			int count = CoroutineData.Count;
 
-			foreach (var kvp in CoroutineData)
-			{
-				StopCoroutine(kvp.Value.Coroutine);
-				RemoveCoroutineByName(kvp.Key);
-			}
-
-			CoroutineData.Clear();
+			foreach (string coroutineName in CoroutineData.Keys.ToArray())
+				StopTrackedCoroutine(coroutineName);
 
 			return count;
 		}
 
 		/// <summary>
-		/// Stops and untracks all tracked and untracked coroutines anywhere in Unity.
+		/// Stops and untracks all tracked and untracked coroutines on this component.
 		/// Use with caution.
 		/// Triggers <see cref="OnStopTrackingCoroutine"/> for each tracked coroutine after stopping all <see cref="Coroutine"/>s.
 		/// </summary>
@@ -353,10 +375,8 @@ namespace Elephant.UnityLibrary.Coroutines
 		{
 			base.StopAllCoroutines();
 
-			foreach (var kvp in CoroutineData)
-				RemoveCoroutineByName(kvp.Key);
-
-			CoroutineData.Clear();
+			foreach (string coroutineName in CoroutineData.Keys.ToArray())
+				RemoveCoroutineByName(coroutineName);
 		}
 
 		/// <summary>
@@ -386,7 +406,7 @@ namespace Elephant.UnityLibrary.Coroutines
 
 			// Retrieve which keys to stop.
 			HashSet<string> coroutineKeysToStop = new();
-			foreach (var kvp in CoroutineData)
+			foreach (KeyValuePair<string, CoroutineValue> kvp in CoroutineData)
 			{
 				string coroutineName = kvp.Key;
 				CoroutineValue coroutineValue = kvp.Value;
@@ -430,6 +450,33 @@ namespace Elephant.UnityLibrary.Coroutines
 				StopTrackedCoroutine(coroutineKeyToStop);
 
 			return coroutineKeysToStop.ToList();
+		}
+
+		/// <summary>Identifies the current tracked run independently of its reusable name.</summary>
+		private sealed class CoroutineRunRegistry
+		{
+			/// <summary>Unique identities of the currently tracked runs.</summary>
+			private readonly Dictionary<string, object> _runs = new();
+
+			/// <summary>Assigns a fresh identity when a name is reused.</summary>
+			public object Begin(string name)
+			{
+				object identity = new();
+				_runs[name] = identity;
+				return identity;
+			}
+
+			/// <summary>Checks whether completion belongs to the currently tracked run.</summary>
+			public bool IsCurrent(string name, object identity)
+			{
+				return _runs.TryGetValue(name, out object current) && ReferenceEquals(current, identity);
+			}
+
+			/// <summary>Forgets the current run after cancellation or untracking.</summary>
+			public void Remove(string name)
+			{
+				_runs.Remove(name);
+			}
 		}
 	}
 }

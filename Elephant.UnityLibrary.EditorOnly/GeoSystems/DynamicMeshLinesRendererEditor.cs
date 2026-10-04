@@ -18,7 +18,29 @@ namespace Elephant.UnityLibrary.EditorOnly.GeoSystems
 			DynamicMeshLinesRenderer script = (DynamicMeshLinesRenderer)target;
 
 			if (GUILayout.Button("Refresh"))
-				script.Refresh();
+			{
+				if (Application.isPlaying)
+				{
+					script.Refresh();
+					return;
+				}
+
+				const string undoName = "Refresh geometry";
+				Undo.IncrementCurrentGroup();
+				int undoGroup = Undo.GetCurrentGroup();
+				Undo.SetCurrentGroupName(undoName);
+				Undo.RegisterCompleteObjectUndo(script, undoName);
+				try
+				{
+					script.RefreshInEditor(Undo.DestroyObjectImmediate, resource => Undo.RegisterCreatedObjectUndo(resource, undoName));
+					PrefabUtility.RecordPrefabInstancePropertyModifications(script);
+					EditorUtility.SetDirty(script);
+				}
+				finally
+				{
+					Undo.CollapseUndoOperations(undoGroup);
+				}
+			}
 		}
 	}
 }

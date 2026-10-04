@@ -1,5 +1,7 @@
 ﻿using UnityEngine;
 
+// Preserve the existing public namespace for consumers.
+// ReSharper disable once CheckNamespace
 namespace Elephant.UnityLibrary.Pathfinding
 {
 	/// <summary>

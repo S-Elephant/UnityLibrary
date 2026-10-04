@@ -87,7 +87,7 @@ namespace Elephant.UnityLibrary.Logging
 
 			string formattedMessage = string.Format(format, args);
 			Debug.LogFormat(logType, LogOption.None, context, "{0}{1}", _logTag, formattedMessage);
-			OnLog?.Invoke(logType, $"{LogTag}{args}", context);
+			OnLog?.Invoke(logType, $"{LogTag}{formattedMessage}", context);
 		}
 
 		/// <summary>
@@ -98,7 +98,7 @@ namespace Elephant.UnityLibrary.Logging
 		/// <param name="args">Zero or more arguments that will be formatted and inserted into the format string.</param>
 		public static void LogFormat(LogType logType, string format, params object[] args)
 		{
-			LogFormat(logType, null, _logTag + format, args);
+			LogFormat(logType, null, format, args);
 		}
 
 		/// <summary>
@@ -156,7 +156,7 @@ namespace Elephant.UnityLibrary.Logging
 				return;
 
 			Debug.LogFormat(logType, LogOption.None, context, "{0}", message);
-			OnLog?.Invoke(logType, $"{LogTag}{message}", context);
+			OnLog?.Invoke(logType, $"{message}", context);
 		}
 
 		/// <summary>
@@ -169,7 +169,7 @@ namespace Elephant.UnityLibrary.Logging
 		public static void Log(LogType logType, string tag, object message, Object? context)
 		{
 			string tagPrefix = string.IsNullOrEmpty(tag) ? string.Empty : $"[{tag}] ";
-			Log(logType, $"[{tagPrefix}{message}", context);
+			Log(logType, $"{tagPrefix}{message}", context);
 		}
 
 		/// <summary>

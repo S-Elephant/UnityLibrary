@@ -2,9 +2,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using Elephant.UnityLibrary.Extensions;
 using UnityEngine;
 
 namespace Elephant.UnityLibrary.GeoSystems
@@ -44,6 +44,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <inheritdoc cref="GeoSystems.GeometryType"/>
 		public abstract GeometryType GeometryType { get; }
 
+		/// <summary>Whether cached geometry values require recalculation.</summary>
 		private bool _isDirty = true;
 
 		/// <summary>
@@ -83,6 +84,56 @@ namespace Elephant.UnityLibrary.GeoSystems
 		}
 
 		/// <summary>
+		/// Updates child parent links after collection changes, including Clear and replacement.
+		/// </summary>
+		protected void SynchronizeChildParents(IEnumerable<Geometry> children, List<Geometry> attachedChildren)
+		{
+			foreach (Geometry child in attachedChildren)
+				child.RemoveParent(this);
+			attachedChildren.Clear();
+			foreach (Geometry child in children)
+			{
+				child.AddParent(this);
+				attachedChildren.Add(child);
+			}
+			MarkAsDirty();
+		}
+
+		/// <summary>Updates only changed links. Duplicate child references retain their parent link.</summary>
+		protected void UpdateChildParents(IEnumerable<Geometry> children, List<Geometry> attachedChildren, NotifyCollectionChangedEventArgs change)
+		{
+			if (change.Action == NotifyCollectionChangedAction.Reset)
+			{
+				SynchronizeChildParents(children, attachedChildren);
+				return;
+			}
+
+			if (change.OldItems != null)
+				attachedChildren.RemoveRange(change.OldStartingIndex, change.OldItems.Count);
+
+			if (change.NewItems != null)
+			{
+				int index = change.NewStartingIndex;
+				foreach (Geometry child in change.NewItems)
+				{
+					attachedChildren.Insert(index++, child);
+					if (change.Action != NotifyCollectionChangedAction.Move)
+						child.AddParent(this);
+				}
+			}
+
+			if (change.OldItems != null && change.Action != NotifyCollectionChangedAction.Move)
+			{
+				foreach (Geometry child in change.OldItems)
+				{
+					if (!attachedChildren.Exists(attached => ReferenceEquals(attached, child)))
+						child.RemoveParent(this);
+				}
+			}
+			MarkAsDirty();
+		}
+
+		/// <summary>
 		/// Recalculate geometry values and sets <see cref="IsDirty"/> to <c>false</c>.
 		/// </summary>
 		public virtual void Recalculate()
@@ -118,7 +169,10 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public virtual void AddParent(Geometry? parent)
 		{
 			if (parent != null)
-				_parents.AddUnique(parent);
+			{
+				if (!_parents.Exists(existing => ReferenceEquals(existing, parent)))
+					_parents.Add(parent);
+			}
 		}
 
 		/// <summary>
@@ -127,7 +181,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public virtual void RemoveParent(Geometry? parent)
 		{
 			if (parent != null)
-				_parents.Remove(parent);
+				_parents.RemoveAll(existing => ReferenceEquals(existing, parent));
 		}
 
 		/// <summary>

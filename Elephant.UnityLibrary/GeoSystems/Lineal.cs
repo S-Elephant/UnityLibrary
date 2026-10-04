@@ -74,7 +74,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		{
 			Aabb = CalculateAabb();
 			Center = CalculateCenter();
-			Centroid = CalculateCenter();
+			Centroid = CalculateCentroid();
 
 			base.Recalculate();
 			InvokeOnRecalculated();

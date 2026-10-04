@@ -65,13 +65,13 @@ namespace Elephant.UnityLibrary.Logging
 
 			string formattedMessage = string.Format(format, args);
 			Debug.LogFormat(logType, LogOption.None, context, "{0}{1}", _logTag, formattedMessage);
-			OnLog?.Invoke(logType, $"{LogTag}{args}", context);
+			OnLog?.Invoke(logType, $"{LogTag}{formattedMessage}", context);
 		}
 
 		/// <inheritdoc/>
 		public virtual void LogFormat(LogType logType, string format, params object[] args)
 		{
-			LogFormat(logType, null, _logTag + format, args);
+			LogFormat(logType, null, format, args);
 		}
 
 		/// <inheritdoc/>
@@ -108,7 +108,7 @@ namespace Elephant.UnityLibrary.Logging
 				return;
 
 			Debug.LogFormat(logType, LogOption.None, context, "{0}", message);
-			OnLog?.Invoke(logType, $"{LogTag}{message}", context);
+			OnLog?.Invoke(logType, $"{message}", context);
 		}
 
 		/// <inheritdoc/>

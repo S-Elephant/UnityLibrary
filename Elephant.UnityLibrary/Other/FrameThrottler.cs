@@ -24,6 +24,9 @@ namespace Elephant.UnityLibrary.Other
 		/// </summary>
 		private int _frameCounter;
 
+		/// <summary>Whether the first execution check must initialize the random delay.</summary>
+		private bool _randomDelayPending;
+
 		/// <summary>
 		/// Accumulated Time.deltaTime since the last execution (or since creation/reset).
 		/// This is reset to zero whenever the throttled action executes.
@@ -53,11 +56,7 @@ namespace Elephant.UnityLibrary.Other
 			// By default, start at 0 so the first execution happens after _frameInterval calls to ShouldExecute().
 			// If randomStartDelay is requested, pick an initial delay in [0, _frameInterval - 1].
 			_frameCounter = 0;
-			if (randomStartDelay)
-			{
-				int maxDelay = Mathf.Max(0, _frameInterval - 1);
-				_frameCounter = RandomDelay(maxDelay);
-			}
+			_randomDelayPending = randomStartDelay;
 		}
 
 		/// <summary>
@@ -75,10 +74,21 @@ namespace Elephant.UnityLibrary.Other
 		/// </summary>
 		public bool ShouldExecute()
 		{
+			return AdvanceFrame(Time.deltaTime);
+		}
+
+		/// <summary>Advances one frame using elapsed seconds supplied by the caller.</summary>
+		private bool AdvanceFrame(float deltaTime)
+		{
+			if (_randomDelayPending)
+			{
+				_randomDelayPending = false;
+				_frameCounter = RandomDelay(_frameInterval - 1);
+			}
+
 			// Accumulate time.
-			float dt = Time.deltaTime;
-			_accumulatedDeltaTime += dt;
-			ElapsedTimeSinceLast += dt;
+			_accumulatedDeltaTime += deltaTime;
+			ElapsedTimeSinceLast += deltaTime;
 
 			_frameCounter++;
 
@@ -110,6 +120,7 @@ namespace Elephant.UnityLibrary.Other
 		/// </summary>
 		public void Reset()
 		{
+			_randomDelayPending = false;
 			_frameCounter = 0;
 			_accumulatedDeltaTime = 0f;
 			_lastIntervalDeltaTime = 0f;

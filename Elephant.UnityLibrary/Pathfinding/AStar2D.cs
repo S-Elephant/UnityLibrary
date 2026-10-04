@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Elephant.UnityLibrary.Pathfinding.Interfaces;
 using UnityEngine;
 
@@ -13,7 +12,7 @@ namespace Elephant.UnityLibrary.Pathfinding
 		/// <summary>
 		/// Delegate for heuristic calculation.
 		/// </summary>
-		public Func<Vector2Int, Vector2Int, int> Heuristic { get; set; } = ManhattanHeuristic;
+		public System.Func<Vector2Int, Vector2Int, int> Heuristic { get; set; } = ManhattanHeuristic;
 
 		/// <summary>
 		/// Direction offsets.
@@ -29,56 +28,78 @@ namespace Elephant.UnityLibrary.Pathfinding
 		/// <inheritdoc/>
 		public List<Vector2Int> FindPath(List<List<IGridCell2D>> grid, int gridWidth, int gridHeight, Vector2Int start, Vector2Int destination, bool ignoreStartBlocked = true, bool ignoreDestinationBlocked = false)
 		{
+			if (grid == null)
+				throw new System.ArgumentNullException(nameof(grid));
+			if (gridWidth < 0 || gridHeight < 0 || grid.Count < gridWidth)
+				throw new System.ArgumentException("Grid dimensions must fit the supplied cells.", nameof(grid));
+			for (int x = 0; x < gridWidth; x++)
+			{
+				if (grid[x] == null || grid[x].Count < gridHeight)
+					throw new System.ArgumentException("Grid dimensions must fit the supplied cells.", nameof(grid));
+			}
+
+			if (start.x < 0 || start.x >= gridWidth || start.y < 0 || start.y >= gridHeight ||
+				destination.x < 0 || destination.x >= gridWidth || destination.y < 0 || destination.y >= gridHeight)
+				return new List<Vector2Int>();
+
+			if (!ignoreStartBlocked && !grid[start.x][start.y].IsFree())
+				return new List<Vector2Int>();
+
 			// Early return if the destination is not free and we are not ignoring destination blockages.
 			if (!ignoreDestinationBlocked && !grid[destination.x][destination.y].IsFree())
 				return new List<Vector2Int>();
 
-			// Create open and closed lists.
+			// Each visited position owns one node. Open nodes form an indexed min-heap.
 			List<Node> openList = new();
-			HashSet<Node> closedList = new();
+			Dictionary<Vector2Int, Node> nodes = new();
 
 			// Add the start node (player's position) to the open list.
 			Node startNode = new(start, null, 0, Heuristic(start, destination));
+			startNode.HeapIndex = 0;
 			openList.Add(startNode);
+			nodes.Add(start, startNode);
 
 			// Loop until we find the path or run out of options.
 			while (openList.Count > 0)
 			{
 				// Get the node with the lowest F cost.
-				Node currentNode = GetLowestFCostNode(openList);
+				Node currentNode = PopLowestCost(openList);
 
 				// If we reached the destination, reconstruct the path.
 				if (currentNode.Position == destination)
 					return ReconstructPath(currentNode);
 
-				// Move the current node from open to closed list.
-				openList.Remove(currentNode);
-				closedList.Add(currentNode);
-
-				// Get the neighbors of the current node.
-				List<Node> neighbors = GetNeighbors(currentNode, grid, gridWidth, gridHeight, destination, ignoreStartBlocked);
-
-				foreach (Node neighbor in neighbors)
+				currentNode.Closed = true;
+				foreach (Vector2Int direction in DirectionOffsets)
 				{
-					// If the neighbor is in the closed list, skip it.
-					if (closedList.Contains(neighbor))
+					Vector2Int position = currentNode.Position + direction;
+					if (position.x < 0 || position.x >= gridWidth || position.y < 0 || position.y >= gridHeight)
 						continue;
 
-					// If the neighbor is not in the open list, add it.
-					if (!openList.Contains(neighbor))
+					IGridCell2D cell = grid[position.x][position.y];
+					if (!cell.IsFree() && position != destination)
+						continue;
+					if (nodes.TryGetValue(position, out Node neighbor) && neighbor.Closed)
+						continue;
+
+					int cost = currentNode.GCost + cell.MovementCost();
+					if (neighbor == null)
 					{
-						openList.Add(neighbor);
-					}
-					else
-					{
-						// Check if this path to neighbor is shorter.
-						Node existingNeighbor = openList.Find(n => n.Position == neighbor.Position);
-						if (existingNeighbor.GCost > neighbor.GCost)
+						neighbor = new Node(position, currentNode, cost, cost + Heuristic(position, destination))
 						{
-							existingNeighbor.Parent = currentNode;
-							existingNeighbor.GCost = neighbor.GCost;
-							existingNeighbor.FCost = neighbor.FCost;
-						}
+							Order = nodes.Count,
+							HeapIndex = openList.Count,
+						};
+						nodes.Add(position, neighbor);
+						openList.Add(neighbor);
+						MoveUp(openList, neighbor.HeapIndex);
+					}
+					else if (cost < neighbor.GCost)
+					{
+						neighbor.Parent = currentNode;
+						neighbor.FCost -= neighbor.GCost - cost;
+						neighbor.GCost = cost;
+						MoveUp(openList, neighbor.HeapIndex);
 					}
 				}
 			}
@@ -88,39 +109,11 @@ namespace Elephant.UnityLibrary.Pathfinding
 		}
 
 		/// <summary>
-		/// Retrieves the neighboring nodes of the given current node within the grid.
+		/// Orders equal-cost nodes by discovery order to preserve deterministic paths.
 		/// </summary>
-		/// <param name="currentNode">Node whose neighbors are to be found.</param>
-		/// <param name="grid">Grid containing all the grid cells.</param>
-		/// <param name="width">Width of the grid.</param>
-		/// <param name="height">Height of the grid.</param>
-		/// <param name="destination">Destination coordinates for pathfinding purposes.</param>
-		/// <param name="ignorePlayerPositionBlocked">If true, will ignore the fact that the player position itself may be blocked.</param>
-		/// <returns>List of neighboring nodes that can be traversed.</returns>
-		private List<Node> GetNeighbors(Node currentNode, List<List<IGridCell2D>> grid, int width, int height, Vector2Int destination, bool ignorePlayerPositionBlocked)
+		private static bool ComesBefore(Node first, Node second)
 		{
-			List<Node> neighbors = new();
-			foreach (Vector2Int direction in DirectionOffsets)
-			{
-				Vector2Int neighborPosition = currentNode.Position + direction;
-
-				// Check if neighbor position is within grid bounds.
-				if (neighborPosition.x >= 0 && neighborPosition.x < width && neighborPosition.y >= 0 && neighborPosition.y < height)
-				{
-					// Ensure the neighbor is free or the destination itself.
-					if ((grid[neighborPosition.x][neighborPosition.y].IsFree() || neighborPosition == destination)
-						|| (ignorePlayerPositionBlocked && neighborPosition == currentNode.Position))
-					{
-						int newGCost = currentNode.GCost + grid[neighborPosition.x][neighborPosition.y].MovementCost();
-						int hCost = Heuristic(neighborPosition, destination);
-						Node neighborNode = new(neighborPosition, currentNode, newGCost, newGCost + hCost);
-
-						neighbors.Add(neighborNode);
-					}
-				}
-			}
-
-			return neighbors;
+			return first.FCost < second.FCost || (first.FCost == second.FCost && first.Order < second.Order);
 		}
 
 		/// <summary>
@@ -132,19 +125,50 @@ namespace Elephant.UnityLibrary.Pathfinding
 		}
 
 		/// <summary>
-		/// Finds the node with the lowest F cost in the given open list.
+		/// Moves a newly inserted or cheaper node toward the heap root.
 		/// </summary>
-		/// <param name="openList">List of nodes to search.</param>
-		/// <returns>Node with the lowest F cost.</returns>
-		private static Node GetLowestFCostNode(List<Node> openList)
+		private static void MoveUp(List<Node> heap, int index)
 		{
-			Node lowestFCostNode = openList[0];
-			foreach (var node in openList)
+			while (index > 0)
 			{
-				if (node.FCost < lowestFCostNode.FCost)
-					lowestFCostNode = node;
+				int parent = (index - 1) / 2;
+				if (!ComesBefore(heap[index], heap[parent]))
+					break;
+				Swap(heap, index, parent);
+				index = parent;
 			}
-			return lowestFCostNode;
+		}
+
+		/// <summary>Removes the minimum node and restores heap order in logarithmic time.</summary>
+		private static Node PopLowestCost(List<Node> heap)
+		{
+			Node result = heap[0];
+			Swap(heap, 0, heap.Count - 1);
+			heap.RemoveAt(heap.Count - 1);
+			result.HeapIndex = -1;
+			int index = 0;
+			while (index < heap.Count / 2)
+			{
+				int child = index * 2 + 1;
+				if (child + 1 < heap.Count && ComesBefore(heap[child + 1], heap[child]))
+					child++;
+				if (!ComesBefore(heap[child], heap[index]))
+					break;
+				Swap(heap, index, child);
+				index = child;
+			}
+
+			return result;
+		}
+
+		/// <summary>Swaps heap entries and updates their lookup indices.</summary>
+		private static void Swap(List<Node> heap, int first, int second)
+		{
+			Node temporary = heap[first];
+			heap[first] = heap[second];
+			heap[second] = temporary;
+			heap[first].HeapIndex = first;
+			heap[second].HeapIndex = second;
 		}
 
 		/// <summary>
@@ -177,7 +201,7 @@ namespace Elephant.UnityLibrary.Pathfinding
 			/// <summary>
 			/// Position of the node in the grid.
 			/// </summary>
-			public Vector2Int Position;
+			public readonly Vector2Int Position;
 
 			/// <summary>
 			/// Parent node from which this node was reached.
@@ -193,6 +217,15 @@ namespace Elephant.UnityLibrary.Pathfinding
 			/// Total cost (GCost + Heuristic) for this node.
 			/// </summary>
 			public int FCost;
+
+			/// <summary>Index in the open heap, or minus one after removal.</summary>
+			public int HeapIndex = -1;
+
+			/// <summary>Discovery order used to break ties.</summary>
+			public int Order;
+
+			/// <summary>Whether this node has already been expanded.</summary>
+			public bool Closed;
 
 			/// <summary>
 			/// Constructor.

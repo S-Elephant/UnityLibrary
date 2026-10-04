@@ -50,7 +50,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <returns>Color with the new hue and original alpha.</returns>
 		public static Color Hue(this Color color, float hue)
 		{
-			Color.RGBToHSV(color, out float h, out float s, out float v);
+			Color.RGBToHSV(color, out _, out float s, out float v);
 			return Color.HSVToRGB(hue, s, v).Alpha(color.a);
 		}
 
@@ -78,7 +78,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <returns>Color with the new saturation and original alpha.</returns>
 		public static Color Saturate(this Color color, float saturation)
 		{
-			Color.RGBToHSV(color, out float h, out float s, out float v);
+			Color.RGBToHSV(color, out float h, out _, out float v);
 			return Color.HSVToRGB(h, Mathf.Clamp01(saturation), v).Alpha(color.a);
 		}
 	}

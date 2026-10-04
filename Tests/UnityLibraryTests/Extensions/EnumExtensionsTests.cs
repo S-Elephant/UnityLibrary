@@ -9,6 +9,9 @@ namespace UnityLibraryTests.Extensions
 	{
 		#region Test Enums
 
+		// These fixtures test enum metadata; individual constants need not be referenced.
+		// ReSharper disable UnusedMember.Local
+
 		/// <summary>
 		/// Flags enum for testing purposes.
 		/// </summary>
@@ -32,6 +35,8 @@ namespace UnityLibraryTests.Extensions
 			Value2,
 			Value3,
 		}
+
+		// ReSharper restore UnusedMember.Local
 
 		#endregion
 

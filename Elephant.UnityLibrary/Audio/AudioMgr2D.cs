@@ -141,6 +141,15 @@ namespace Elephant.UnityLibrary.Audio
 		/// </summary>
 		protected Coroutine? RandomMusicLoopCoroutine = null;
 
+		/// <summary>Filter used to populate the remaining candidates.</summary>
+		private string? _availableMusicMatch;
+
+		/// <summary>Filter retained when skipping the current track.</summary>
+		private string? _randomMusicMatch;
+
+		/// <summary>Loop mode retained when skipping the current track.</summary>
+		private PlaybackLoopModeType _randomMusicLoopMode = PlaybackLoopModeType.LoopAllRandom;
+
 		#endregion
 
 		/// <summary>
@@ -165,6 +174,8 @@ namespace Elephant.UnityLibrary.Audio
 		protected virtual void OnDestroy()
 		{
 			StopMusicLoopCoroutine();
+			if (Instance == this)
+				Instance = null!;
 		}
 
 		/// <summary>
@@ -196,10 +207,10 @@ namespace Elephant.UnityLibrary.Audio
 		/// </summary>
 		public void InitializeSettings(bool isSfxEnabled, float sfxVolume, bool isMusicEnabled, float musicVolume)
 		{
-			IsSfxEnabled = isSfxEnabled;
+			SetSfxEnabled(isSfxEnabled);
 			SfxVolume = sfxVolume;
-			IsMusicEnabled = isMusicEnabled;
-			SfxVolume = sfxVolume;
+			SetMusicEnabled(isMusicEnabled);
+			MusicVolume = musicVolume;
 		}
 
 		/// <summary>
@@ -233,8 +244,11 @@ namespace Elephant.UnityLibrary.Audio
 			{
 				if (_musicLibrary.TryGetValue(musicKey, out AudioClip clip))
 				{
-					if (_musicSource.clip != clip)
+					bool wasPlayingRandomMusic = IsPlayingRandomMusic;
+					StopMusicLoopCoroutine();
+					if (wasPlayingRandomMusic || _musicSource.clip != clip || !_musicSource.isPlaying)
 					{
+						_musicSource.Stop();
 						_musicSource.clip = clip;
 						_musicSource.Play();
 					}
@@ -272,6 +286,7 @@ namespace Elephant.UnityLibrary.Audio
 		protected void FillAvailableRandomMusic(string? match = null)
 		{
 			ResetAvailableRandomMusic();
+			_availableMusicMatch = match;
 
 			if (match == null)
 			{
@@ -295,16 +310,18 @@ namespace Elephant.UnityLibrary.Audio
 			if (!IsMusicEnabled || _musicLibrary.Count == 0)
 				return;
 
-			if (AvailableRandomMusicKeys.IsEmpty())
+			if (AvailableRandomMusicKeys.IsEmpty() || !string.Equals(_availableMusicMatch, match, System.StringComparison.OrdinalIgnoreCase))
 				FillAvailableRandomMusic(match);
 
-			string rndMusicKey;
-			do
-			{
-				rndMusicKey = AvailableRandomMusicKeys.GetRandom();
-			}
-			while (_musicLibrary.Count > 1 && rndMusicKey == previousRndMusicKey);
+			if (AvailableRandomMusicKeys.Count == 0)
+				return;
+
+			List<string> candidates = AvailableRandomMusicKeys.Where(key => key != previousRndMusicKey).ToList();
+			string rndMusicKey = candidates.Count > 0 ? candidates.GetRandom() : AvailableRandomMusicKeys[0];
+			StopMusicLoopCoroutine();
 			AvailableRandomMusicKeys.Remove(rndMusicKey);
+			_randomMusicMatch = match;
+			_randomMusicLoopMode = playbackLoopModeType;
 
 			IsPlayingRandomMusic = true;
 
@@ -313,19 +330,37 @@ namespace Elephant.UnityLibrary.Audio
 			AudioClip musicClip = _musicLibrary[rndMusicKey];
 			_musicSource.PlayOneShot(musicClip);
 
-			RandomMusicLoopCoroutine = StartCoroutine(WaitAndPlayNextRandomMusic(musicClip.length, match, playbackLoopModeType));
+			RandomMusicLoopCoroutine = StartCoroutine(WaitAndPlayNextRandomMusic(match, playbackLoopModeType));
 		}
 
 		/// <summary>
 		/// Waits for the current music to end and if applicable will then play the next one.
 		/// </summary>
-		private IEnumerator WaitAndPlayNextRandomMusic(float musicClipLength, string? match, PlaybackLoopModeType playbackLoopModeType)
+		private IEnumerator WaitAndPlayNextRandomMusic(string? match, PlaybackLoopModeType playbackLoopModeType)
 		{
-			yield return new WaitForSeconds(musicClipLength);
+			// Let playback start, then follow the source rather than scaled gameplay time.
+			yield return null;
+			while (_musicSource != null && (_musicSource.isPlaying || (AudioListener.pause && !_musicSource.ignoreListenerPause)))
+				yield return null;
+			RandomMusicLoopCoroutine = null;
+			if (_musicSource == null)
+			{
+				IsPlayingRandomMusic = false;
+				yield break;
+			}
 
 			if (IsMusicEnabled && (playbackLoopModeType == PlaybackLoopModeType.LoopSingle || playbackLoopModeType == PlaybackLoopModeType.LoopAllRandom))
 			{
-				PlayRandomMusic(match, playbackLoopModeType);
+				if (playbackLoopModeType == PlaybackLoopModeType.LoopSingle && previousRndMusicKey != null)
+				{
+					AudioClip clip = _musicLibrary[previousRndMusicKey];
+					_musicSource.PlayOneShot(clip);
+					RandomMusicLoopCoroutine = StartCoroutine(WaitAndPlayNextRandomMusic(match, playbackLoopModeType));
+				}
+				else
+				{
+					PlayRandomMusic(match, playbackLoopModeType);
+				}
 			}
 			else
 			{
@@ -339,6 +374,7 @@ namespace Elephant.UnityLibrary.Audio
 		/// </summary>
 		protected void StopMusicLoopCoroutine()
 		{
+			IsPlayingRandomMusic = false;
 			try
 			{
 				if (RandomMusicLoopCoroutine != null)
@@ -364,7 +400,7 @@ namespace Elephant.UnityLibrary.Audio
 				return;
 
 			StopMusicLoopCoroutine();
-			PlayRandomMusic();
+			PlayRandomMusic(_randomMusicMatch, _randomMusicLoopMode);
 		}
 
 		#endregion
@@ -378,7 +414,7 @@ namespace Elephant.UnityLibrary.Audio
 		{
 			IsSfxEnabled = isSfxEnabled;
 
-			if (isSfxEnabled && stopRunning)
+			if (!isSfxEnabled && stopRunning)
 				_sfxSource.Stop();
 		}
 
@@ -421,9 +457,9 @@ namespace Elephant.UnityLibrary.Audio
 		{
 			MasterVolume = audioConfig.MasterVolume;
 			SfxVolume = audioConfig.SfxVolume;
-			IsSfxEnabled = audioConfig.IsSfxEnabled;
+			SetSfxEnabled(audioConfig.IsSfxEnabled);
 			MusicVolume = audioConfig.MusicVolume;
-			IsMusicEnabled = audioConfig.IsMusicEnabled;
+			SetMusicEnabled(audioConfig.IsMusicEnabled);
 		}
 
 		#endregion

@@ -17,20 +17,18 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="min">The minimum value (inclusive).</param>
 		/// <returns>
 		/// The recycled value.
-		/// If <paramref name="min"/> is >= than <paramref name="max"/> then it will always return <paramref name="min"/>.
+		/// If <paramref name="min"/> is greater than or equal to <paramref name="max"/> then it will always return <paramref name="min"/>.
 		/// </returns>
 		public static int Wrap(this int value, int max, int min = 0)
 		{
 			if (min >= max || value < min)
 				return min;
 
-			int delta = max - min;
-			int result = value;
+			if (value <= max)
+				return value;
 
-			while (result > max)
-				result -= delta;
-
-			return result;
+			long delta = (long)max - min;
+			return (int)(min + 1L + ((long)value - min - 1L) % delta);
 		}
 
 		/// <summary>
@@ -40,20 +38,14 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="max">The maximum value (inclusive).</param>
 		/// <returns>
 		/// The recycled value.
-		/// If <paramref name="max"/> is <![CDATA[<]]>= than 1 then it will always return 1.
+		/// If <paramref name="max"/> is less than or equal to 1 then it will always return 1.
 		/// </returns>
 		public static int RecycleOne(this int value, int max)
 		{
 			if (max <= 1 || value < 1)
 				return 1;
 
-			int delta = max - 1;
-			int result = value;
-
-			while (result > max)
-				result -= delta;
-
-			return result;
+			return value.Wrap(max, 1);
 		}
 
 		/// <summary>
@@ -67,7 +59,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="min">The minimum value (inclusive).</param>
 		/// <returns>
 		/// The recycled value.
-		/// If <paramref name="min"/> is >= than <paramref name="max"/> then <paramref name="min"/> will be returned.
+		/// If <paramref name="min"/> is greater than or equal to <paramref name="max"/> then <paramref name="min"/> will be returned.
 		/// If <paramref name="value"/> is null then null will be returned.
 		/// </returns>
 		public static int? Wrap(this int? value, int max, int min = 0)
@@ -75,16 +67,7 @@ namespace Elephant.UnityLibrary.Extensions
 			if (value == null)
 				return null;
 
-			if (min >= max || value < min)
-				return min;
-
-			int delta = max - min;
-			int? result = value;
-
-			while (result > max)
-				result -= delta;
-
-			return result;
+			return value.Value.Wrap(max, min);
 		}
 
 		/// <summary>
@@ -95,23 +78,14 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <returns>
 		/// The recycled value.
 		/// If <paramref name="value"/> is null then null will be returned.
-		/// If <paramref name="max"/> is <![CDATA[<]]>= 1 then 1 will be returned.
+		/// If <paramref name="max"/> is <![CDATA[<=]]> 1 then 1 will be returned.
 		/// </returns>
 		public static int? RecycleOne(this int? value, int max)
 		{
 			if (value == null)
 				return null;
 
-			if (max <= 1 || value < 1)
-				return 1;
-
-			int delta = max - 1;
-			int? result = value;
-
-			while (result > max)
-				result -= delta;
-
-			return result;
+			return value.Value.RecycleOne(max);
 		}
 	}
 }

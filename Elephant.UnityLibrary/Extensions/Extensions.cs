@@ -12,7 +12,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// </summary>
 		public static Bounds OrthographicBounds(this Camera camera)
 		{
-			float screenAspect = (float)Screen.width / (float)Screen.height;
+			float screenAspect = (float)Screen.width / Screen.height;
 			float cameraHeight = camera.orthographicSize * 2;
 			Bounds bounds = new Bounds(
 				camera.transform.position,

@@ -7,12 +7,10 @@ namespace Elephant.UnityLibrary.Networks
 	/// </summary>
 	public static class NetworkStatus
 	{
-#if UNITY_EDITOR
-        /// <summary>
-        /// Editor-only override to simulate no internet connection for testing purposes.
-        /// </summary>
-        public static bool TestOverrideInternetConnectionToUnavailable = false;
-#endif
+		/// <summary>
+		/// Simulates no internet connection in the Unity Editor. Ignored in players.
+		/// </summary>
+		public static bool TestOverrideInternetConnectionToUnavailable = false;
 
 		/// <summary>
 		/// Checks if the device has an active internet connection.
@@ -23,10 +21,11 @@ namespace Elephant.UnityLibrary.Networks
 		/// </returns>
 		public static bool HasReachableInternetConnection()
 		{
-#if UNITY_EDITOR
-            if (TestOverrideInternetConnectionToUnavailable)
-                return false;
-#endif
+			if (Application.isEditor && TestOverrideInternetConnectionToUnavailable)
+			{
+				return false;
+			}
+
 			return Application.internetReachability != NetworkReachability.NotReachable;
 		}
 	}

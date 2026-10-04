@@ -227,7 +227,9 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>True if the <see cref="FloatRangeValue"/> instance's value is equal to the float value; otherwise, false.</returns>
 		public static bool operator ==(FloatRangeValue a, float b)
 		{
-			return a._value == b;
+			// Exact numeric equality is intentional; NaN must remain unequal.
+			// ReSharper disable once CompareOfFloatsByEqualityOperator
+			return !(a is null) && a._value == b;
 		}
 
 		/// <summary>
@@ -238,7 +240,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>True if the <see cref="FloatRangeValue"/> instance's value is not equal to the float value; otherwise, false.</returns>
 		public static bool operator !=(FloatRangeValue a, float b)
 		{
-			return a._value != b;
+			return !(a == b);
 		}
 
 		/// <summary>
@@ -337,7 +339,13 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>True if both instances have the same values, min, and max; otherwise, false.</returns>
 		public static bool operator ==(FloatRangeValue a, FloatRangeValue b)
 		{
+			if (a is null || b is null)
+				return ReferenceEquals(a, b);
+
+			// Preserve exact operator equality, including NaN and infinity behavior.
+			// ReSharper disable CompareOfFloatsByEqualityOperator
 			return a._value == b._value && a._min == b._min && a._max == b._max;
+			// ReSharper restore CompareOfFloatsByEqualityOperator
 		}
 
 		/// <summary>
@@ -400,7 +408,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <inheritdoc/>
 		public override string ToString()
 		{
-			return Value.ToString();
+			return Value.ToString(System.Globalization.CultureInfo.CurrentCulture);
 		}
 
 		/// <inheritdoc/>
@@ -419,13 +427,10 @@ namespace Elephant.UnityLibrary.Other
 		/// <inheritdoc/>
 		public override int GetHashCode()
 		{
-			unchecked
-			{
-				int hashCode = _value.GetHashCode();
-				hashCode = (hashCode * 397) ^ _min.GetHashCode();
-				hashCode = (hashCode * 397) ^ _max.GetHashCode();
-				return hashCode;
-			}
+			// Tolerance-based equality can cross any rounding boundary. A constant hash
+			// preserves that contract, including when the shared tolerance changes.
+			// Hash collections therefore have linear lookup cost for this type.
+			return 0;
 		}
 	}
 }

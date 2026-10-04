@@ -11,15 +11,31 @@ namespace Elephant.UnityLibrary.Core
 	public class SingletonNonPersistent<T> : MonoBehaviour
 		where T : MonoBehaviour
 	{
-		// Check to see if we're about to be destroyed.
+		/// <summary>Tracks shutdown independently for each singleton type.</summary>
+		// ReSharper disable once StaticMemberInGenericType
 		private static bool _shuttingDown = false;
 
+		/// <summary>Serializes creation independently for each singleton type.</summary>
+		// ReSharper disable once StaticMemberInGenericType
 		private static readonly object Lock = new();
 
 		/// <summary>
 		/// Access singleton instance through this propriety.
 		/// </summary>
 		private static T _instance;
+
+		/// <summary>Registers this closed singleton type once per domain.</summary>
+		static SingletonNonPersistent()
+		{
+			SingletonSession.Resetting += ResetSession;
+		}
+
+		/// <summary>Clears instance and shutdown state before each Play session.</summary>
+		private static void ResetSession()
+		{
+			_instance = null;
+			_shuttingDown = false;
+		}
 
 		/// <summary>
 		/// Access singleton instance through this propriety.
@@ -47,7 +63,7 @@ namespace Elephant.UnityLibrary.Core
 							// Need to create a new GameObject to attach the singleton to.
 							GameObject singletonObject = new();
 							_instance = singletonObject.AddComponent<T>();
-							singletonObject.name = typeof(T).ToString() + "_Singleton";
+							singletonObject.name = typeof(T) + "_Singleton";
 						}
 					}
 
@@ -69,7 +85,8 @@ namespace Elephant.UnityLibrary.Core
 		/// </summary>
 		private void OnDestroy()
 		{
-			_shuttingDown = true;
+			if (_instance == this)
+				_instance = null;
 		}
 	}
 }

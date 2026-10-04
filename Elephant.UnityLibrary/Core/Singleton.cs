@@ -15,6 +15,8 @@ namespace Elephant.UnityLibrary.Core
 		/// <summary>
 		/// Is true if the singleton instance was assigned at least once.
 		/// </summary>
+		// Each closed singleton type needs its own assignment history.
+		// ReSharper disable once StaticMemberInGenericType
 		private static bool wasAssignedOnce;
 
 		/// <summary>
@@ -41,7 +43,7 @@ namespace Elephant.UnityLibrary.Core
 						if (wasAssignedOnce)
 						{
 							// No instance found, it's still null. It was assigned before but now it's gone, this is a critical error!
-							Debug.LogError($"A singleton instance was assigned from \"{_instance!.gameObject.name}\" from the scene because it was null.");
+							Debug.LogError($"The singleton instance of {typeof(TSingleton)} is no longer available in the scene.");
 							return null!;
 						}
 						else

@@ -59,7 +59,6 @@ namespace Elephant.UnityLibrary.Other
 		public UndoRedo(TStateType initialState)
 		{
 			_currentState = initialState;
-			_undoStack.Push(initialState);
 		}
 
 		/// <summary>
@@ -72,7 +71,6 @@ namespace Elephant.UnityLibrary.Other
 				return;
 
 			_currentState = initialStatesAsList[0];
-			_undoStack.Push(initialStatesAsList[0]);
 
 			for (int i = 1; i < initialStatesAsList.Count; i++)
 				SaveState(initialStatesAsList[i]);
@@ -180,7 +178,8 @@ namespace Elephant.UnityLibrary.Other
 			if (!CanUndoUsingAmount(undoAmount) && !ignoreError)
 				throw new InvalidOperationException($"No or not enough states to undo {undoAmount} times.");
 
-			for (int i = 0; i < undoAmount; i++)
+			int count = ignoreError ? Math.Min(undoAmount, _undoStack.Count) : undoAmount;
+			for (int i = 0; i < count; i++)
 				Undo(ignoreError);
 
 			return _currentState;
@@ -270,9 +269,10 @@ namespace Elephant.UnityLibrary.Other
 				return _currentState;
 
 			if (!CanRedoUsingAmount(redoAmount) && !ignoreError)
-				throw new InvalidOperationException($"No or not enough states to undo {redoAmount} times.");
+				throw new InvalidOperationException($"No or not enough states to redo {redoAmount} times.");
 
-			for (int i = 0; i < redoAmount; i++)
+			int count = ignoreError ? Math.Min(redoAmount, _redoStack.Count) : redoAmount;
+			for (int i = 0; i < count; i++)
 				Redo(ignoreError);
 
 			return _currentState;

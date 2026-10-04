@@ -53,6 +53,7 @@ namespace UnityLibraryTests.Extensions
 
 			// Assert.
 			Assert.Equal(2, list.Count);
+			Assert.DoesNotContain(value, list);
 		}
 
 		/// <summary>
@@ -89,6 +90,7 @@ namespace UnityLibraryTests.Extensions
 
 			// Assert.
 			Assert.Empty(list);
+			Assert.Equal(int.MaxValue, value);
 		}
 
 		/// <summary>

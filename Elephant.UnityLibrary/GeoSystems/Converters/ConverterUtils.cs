@@ -2,6 +2,8 @@
 using Elephant.UnityLibrary.GeoSystems.Converters;
 using Elephant.UnityLibrary.GeoSystems.Validators;
 
+// Preserve the existing public namespace for consumers.
+// ReSharper disable once CheckNamespace
 namespace Elephant.GeoSystems.Converters
 {
 	/// <summary>
@@ -21,7 +23,7 @@ namespace Elephant.GeoSystems.Converters
 		/// <exception cref="ArgumentException">Thrown if the GPS coordinate is invalid.</exception>
 		public static (int TileX, int TileY) GpsToOsmTile(int zoom, float latitude, float longitude)
 		{
-			return GpsToOsmTile(zoom, (double)latitude, (double)longitude);
+			return GpsToOsmTile(zoom, (double)latitude, longitude);
 		}
 
 		/// <inheritdoc cref="GpsToOsmTile(int,float,float)"/>
@@ -169,79 +171,29 @@ namespace Elephant.GeoSystems.Converters
 		}
 
 		/// <summary>
-		/// <c>decimal</c> version of <see cref="Math.Atan"/>.
-		/// For more info see: https://en.wikipedia.org/wiki/Taylor_series.
+		/// Computes the arctangent in radians using a range-reduced decimal series.
 		/// </summary>
-		/// <param name="y">Y-coordinate of the point.</param>
-		/// <param name="x">X-coordinate of the point.</param>
-		/// <returns>Arctangent of y/x, in radians.</returns>
-		/// <remarks>
-		/// This function uses the CORDIC (COordinate Rotation DIgital Computer) algorithm to approximate
-		/// the value of arctan(y/x). It utilizes a series of trigonometric identities to perform rotations
-		/// that gradually approximate the angle whose tangent is y/x.
-		///
-		/// The CORDIC algorithm is computationally efficient, making it suitable for applications requiring
-		/// high performance.
-		/// </remarks>
-		private static decimal Atan(decimal y, decimal x = 1m)
+		private static decimal Atan(decimal value)
 		{
-			decimal[] cordicAngles =
+			if (value < 0m)
+				return -Atan(-value);
+			if (value > 1m)
+				return ConverterConstants.PiAsDecimal / 2m - Atan(1m / value);
+			if (value > 0.5m)
+				return ConverterConstants.PiAsDecimal / 4m + Atan((value - 1m) / (value + 1m));
+
+			decimal term = value;
+			decimal result = term;
+			decimal squared = value * value;
+			for (int denominator = 3; denominator < 201; denominator += 2)
 			{
-				0.7853981633974483096157M,
-				0.4636476090008061162143M,
-				0.2449786631268641541720M,
-				0.1243549945467614350310M,
-				0.0624188099959573489986M,
-				0.0312398334302682762533M,
-				0.0156237286204768308028M,
-				0.0078123410601011112965M,
-				0.0039062301319669718276M,
-				0.0019531225164788186851M,
-				0.0009765621895593194305M,
-				0.0004882812111948983010M,
-				0.0002441406201493617644M,
-				0.0001220703118936702102M,
-				0.0000610351561742087726M,
-				0.0000305175781155260969M,
-				0.0000152587890613157625M,
-				0.0000076293945311019702M,
-				0.0000038146972656064962M,
-				0.0000019073486328101870M,
-				0.0000009536743164059601M,
-				0.0000004768371582030886M,
-				0.0000002384185791015441M,
-				0.0000001192092895508223M,
-				0.0000000596046447753906M,
-			};
-
-			decimal angle = 0.0M;
-			decimal currentX = 1.0M;
-			decimal currentY = 0.0M;
-
-			for (int j = 0; j < cordicAngles.Length; j++)
-			{
-				decimal c = (decimal)Math.Cos((double)cordicAngles[j]);
-				decimal s = (decimal)Math.Sin((double)cordicAngles[j]);
-
-				if (y > 0)
-				{
-					decimal tmpX = currentX - currentY * s;
-					currentY = currentX * s + currentY * c;
-					currentX = tmpX;
-					angle += cordicAngles[j];
-				}
-				else
-				{
-					decimal tmpX = currentX + currentY * s;
-					currentY = -currentX * s + currentY * c;
-					currentX = tmpX;
-					angle -= cordicAngles[j];
-				}
-
-				y -= currentY;
+				term *= -squared;
+				decimal next = result + term / denominator;
+				if (next == result)
+					break;
+				result = next;
 			}
-
-			return angle * x / currentX;
+			return result;
 		}
 
 		/// <summary>
@@ -327,7 +279,7 @@ namespace Elephant.GeoSystems.Converters
 		/// <exception cref="ArgumentException">Thrown if the GPS coordinate is invalid.</exception>
 		public static (double X, double Y) GpsToRd(float latitudeWgs84, float longitudeWgs84)
 		{
-			return GpsToRd((double)latitudeWgs84, (double)longitudeWgs84);
+			return GpsToRd((double)latitudeWgs84, longitudeWgs84);
 		}
 
 		/// <inheritdoc cref="GpsToRd(float,float)"/>
@@ -451,7 +403,7 @@ namespace Elephant.GeoSystems.Converters
 		/// <exception cref="ArgumentException">Thrown if the RD-coordinate is invalid.</exception>
 		public static (double Latitude, double Longitude) RdToGps(float rdX, float rdY)
 		{
-			return RdToGps((double)rdX, (double)rdY);
+			return RdToGps((double)rdX, rdY);
 		}
 
 		/// <inheritdoc cref="RdToGps(float,float)"/>

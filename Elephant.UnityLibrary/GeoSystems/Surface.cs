@@ -36,8 +36,6 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <inheritdoc/>
 		public override void Recalculate()
 		{
-			Center = CalculateCenter();
-			Centroid = CalculateCentroid();
 			SurfaceArea = CalculateSurfaceArea();
 			base.Recalculate();
 		}

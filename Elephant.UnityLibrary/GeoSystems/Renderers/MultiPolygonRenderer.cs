@@ -77,8 +77,11 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		/// </summary>
 		public void Clear()
 		{
-			foreach (GameObject geometryRenderer in RenderersParent.transform)
-				Destroy(geometryRenderer);
+			if (RenderersParent == null)
+				return;
+
+			foreach (Transform geometryRenderer in RenderersParent.transform)
+				Destroy(geometryRenderer.gameObject);
 		}
 	}
 }

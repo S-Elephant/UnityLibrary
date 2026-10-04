@@ -73,17 +73,18 @@ namespace Elephant.UnityLibrary.EditorOnly
 			}
 
 			Mesh mesh = meshFilter.sharedMesh;
-			int[] triangles = mesh.triangles;
+			if (mesh == null || (!Face.IsRenderingAllowed(isSelected) && !Vertex.IsRenderingAllowed(isSelected)))
+				return;
+
 			Vector3[] vertices = mesh.vertices;
-			Vector3[] normals = mesh.normals;
 
 			// Render face normals.
 			if (Face.IsRenderingAllowed(isSelected))
-				RenderFaceNormals(triangles, vertices);
+				RenderFaceNormals(mesh.triangles, vertices);
 
 			// Render vertex normals.
 			if (Vertex.IsRenderingAllowed(isSelected))
-				RenderVertexNormals(vertices, normals);
+				RenderVertexNormals(vertices, mesh.normals);
 		}
 
 		/// <summary>
@@ -136,8 +137,11 @@ namespace Elephant.UnityLibrary.EditorOnly
 			// Counter for drawn normals.
 			int drawnNormals = 0;
 
-			// Iterate through the triangle indices in steps of 3, as each triangle is defined by three vertices.
-			for (int i = 0; i < vertices.Length; i++)
+			Matrix4x4 localToWorld = transform.localToWorldMatrix;
+			Matrix4x4 normalMatrix = localToWorld.inverse.transpose;
+
+			// Render each vertex with its corresponding normal.
+			for (int i = 0; i < vertices.Length && i < normals.Length; i++)
 			{
 				// Check if the number of normals drawn has reached the maximum limit (_maxNormalsToDraw).
 				// If so, exit the loop to avoid drawing any more normals.
@@ -145,7 +149,7 @@ namespace Elephant.UnityLibrary.EditorOnly
 					break;
 
 				// Render the vertex normals of the mesh.
-				Render(Vertex, transform.TransformPoint(vertices[i]), transform.TransformVector(normals[i]));
+				Render(Vertex, localToWorld.MultiplyPoint3x4(vertices[i]), normalMatrix.MultiplyVector(normals[i]).normalized);
 
 				// Increment the count of drawn normals.
 				drawnNormals++;
@@ -201,7 +205,7 @@ namespace Elephant.UnityLibrary.EditorOnly
 		/// </summary>
 		private bool IsPointingTowardsCameraView(Vector3 direction)
 		{
-			return Camera.current.transform.InverseTransformDirection(direction).z < 0f;
+			return Camera.current != null && Camera.current.transform.InverseTransformDirection(direction).z < 0f;
 		}
 	}
 }

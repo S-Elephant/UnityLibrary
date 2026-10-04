@@ -1,6 +1,5 @@
 ﻿#nullable enable
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -20,12 +19,12 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <typeparam name="TComponent">Type of component to add. Must inherit from Component.</typeparam>
 		/// <param name="gameObject">GameObject to check and add to.</param>
 		/// <returns>Existing or newly added component.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject is null.</exception>
 		public static TComponent AddComponentIfMissing<TComponent>(this GameObject gameObject)
 			where TComponent : Component
 		{
 			if (gameObject == null)
-				throw new ArgumentNullException(nameof(gameObject));
+				throw new System.ArgumentNullException(nameof(gameObject));
 
 			TComponent existing = gameObject.GetComponent<TComponent>();
 			return existing ?? gameObject.AddComponent<TComponent>();
@@ -39,12 +38,12 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="gameObject">GameObject to check and add to.</param>
 		/// <param name="includeInactive">If true, searches inactive children.</param>
 		/// <returns>Existing or newly added component.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject is null.</exception>
 		public static TComponent AddComponentIfMissingInChildrenRecursive<TComponent>(this GameObject gameObject, bool includeInactive = false)
 			where TComponent : Component
 		{
 			if (gameObject == null)
-				throw new ArgumentNullException(nameof(gameObject));
+				throw new System.ArgumentNullException(nameof(gameObject));
 
 			TComponent existing = gameObject.GetComponent<TComponent>();
 			if (existing != null)
@@ -95,7 +94,7 @@ namespace Elephant.UnityLibrary.Extensions
 		public static void DeactivateAndDestroy(this GameObject gameObject, float t = 0f)
 		{
 			gameObject.SetActive(false);
-			UnityEngine.Object.Destroy(gameObject, t);
+			Object.Destroy(gameObject, t);
 		}
 
 		/// <summary>
@@ -119,7 +118,7 @@ namespace Elephant.UnityLibrary.Extensions
 		public static void DeactivateAndDestroyImmediately(this GameObject gameObject)
 		{
 			gameObject.SetActive(false);
-			UnityEngine.Object.DestroyImmediate(gameObject);
+			Object.DestroyImmediate(gameObject);
 		}
 
 		/// <summary>
@@ -131,7 +130,7 @@ namespace Elephant.UnityLibrary.Extensions
 		public static void DestroyAllChildren(this GameObject parent, float t = 0f)
 		{
 			for (int i = parent.transform.childCount - 1; i >= 0; i--)
-				UnityEngine.Object.Destroy(parent.transform.GetChild(i).gameObject, t);
+				Object.Destroy(parent.transform.GetChild(i).gameObject, t);
 		}
 
 		/// <summary>
@@ -142,8 +141,8 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="methodName">Name of the method to find (case-insensitive).</param>
 		/// <param name="bindingFlags">Optional binding flags for the method search. Defaults to Instance, NonPublic, and Public.</param>
 		/// <returns>A tuple containing the MethodInfo and Component if found; otherwise, (null, null).</returns>
-		/// <exception cref="ArgumentNullException">Thrown when startObject or methodName is null.</exception>
-		/// <exception cref="ArgumentException">Thrown when methodName is empty or whitespace.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when startObject or methodName is null.</exception>
+		/// <exception cref="System.ArgumentException">Thrown when methodName is empty or whitespace.</exception>
 		/// <remarks>
 		/// This method searches the current GameObject first, then walks up the parent hierarchy.
 		/// It skips missing script components (null components) and finds methods on any MonoBehaviour.
@@ -154,10 +153,10 @@ namespace Elephant.UnityLibrary.Extensions
 			BindingFlags bindingFlags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
 		{
 			if (startObject == null)
-				throw new ArgumentNullException(nameof(startObject));
+				throw new System.ArgumentNullException(nameof(startObject));
 
 			if (string.IsNullOrWhiteSpace(methodName))
-				throw new ArgumentException("Method name cannot be null or whitespace.", nameof(methodName));
+				throw new System.ArgumentException("Method name cannot be null or whitespace.", nameof(methodName));
 
 			Transform current = startObject.transform;
 
@@ -168,14 +167,14 @@ namespace Elephant.UnityLibrary.Extensions
 					if (component == null)
 						continue; // Skip missing scripts.
 
-					Type type = component.GetType();
+					System.Type type = component.GetType();
 
 					// Case-insensitive search using GetMethods with StringComparison
 					// Note: GetMethod doesn't support case-insensitive search directly,
 					// so we use GetMethods() and filter with LINQ.
 					MethodInfo? method = type
 						.GetMethods(bindingFlags)
-						.FirstOrDefault(m => string.Equals(m.Name, methodName, StringComparison.OrdinalIgnoreCase));
+						.FirstOrDefault(m => string.Equals(m.Name, methodName, System.StringComparison.OrdinalIgnoreCase));
 
 					if (method != null)
 						return (method, component);
@@ -243,7 +242,7 @@ namespace Elephant.UnityLibrary.Extensions
 				if (child.gameObject.activeSelf || includeInactive)
 				{
 					if ((isCaseSensitive && child.name.Contains(childName)) ||
-						(!isCaseSensitive && child.name.IndexOf(childName, StringComparison.OrdinalIgnoreCase) >= 0))
+						(!isCaseSensitive && child.name.IndexOf(childName, System.StringComparison.OrdinalIgnoreCase) >= 0))
 					{
 						return child.gameObject;
 					}
@@ -269,7 +268,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="includeLeadingSeparator">If true, includes a leading separator.</param>
 		/// <param name="maxDepth">Maximum number of hierarchy levels to include. 0 returns only this GameObject, -1 means no limit. Default is -1.</param>
 		/// <returns>A string representing the path (e.g., "Parent/Child/GameObject").</returns>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject or separator is null. Empty separator is allowed.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject or separator is null. Empty separator is allowed.</exception>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static string FullHierarchyPath(this GameObject gameObject, string separator = "/", bool includeLeadingSeparator = false, int maxDepth = -1)
 		{
@@ -289,7 +288,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="includeSelf">If true, includes the GameObject itself in the search; if false, starts from the parent.</param>
 		/// <param name="includeInactive">If true, includes inactive GameObjects in the search; if false, only considers active GameObjects.</param>
 		/// <returns>The component if found; otherwise, null.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="gameObject"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="gameObject"/> is null.</exception>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static TCompoment? GetComponentInParents<TCompoment>(this GameObject gameObject, int maxDepth = -1, bool includeSelf = true, bool includeInactive = false)
 			where TCompoment : Component
@@ -305,8 +304,8 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="tag">Case-sensitive tag to search for.</param>
 		/// <param name="includeSelf">If true, checks the GameObject itself; if false, only checks parents.</param>
 		/// <returns>True if the tag is found; otherwise, false.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="startGameObject"/> is null.</exception>
-		/// <exception cref="ArgumentException">Thrown when <paramref name="tag"/> is null or empty.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="startGameObject"/> is null.</exception>
+		/// <exception cref="System.ArgumentException">Thrown when <paramref name="tag"/> is null or empty.</exception>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static bool HasTagInParents(this GameObject startGameObject, string tag, bool includeSelf = false)
 		{
@@ -321,7 +320,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="includeSelf">If true, checks the GameObject itself; if false, only checks parents.</param>
 		/// <param name="tags">Case-sensitive tags to search for. Returns false if it's empty.</param>
 		/// <returns>True if any of the tags are found; otherwise, false.</returns>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="startGameObject"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="startGameObject"/> is null.</exception>
 		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		public static bool HasAnyTagsInParents(this GameObject startGameObject, bool includeSelf = false, params string[] tags)
 		{
@@ -336,7 +335,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <param name="layerIdToReplace">Layer ID to replace. If -1, replaces all layers. Default is -1.</param>
 		/// <param name="maxDepth">Maximum depth to traverse. If -1, traverses all descendants. Default is -1.</param>
 		/// <param name="includeSelf">If true, includes the GameObject itself. Default is true.</param>
-		/// <exception cref="ArgumentNullException">Thrown when <paramref name="gameObject"/> is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when <paramref name="gameObject"/> is null.</exception>
 		public static void ReplaceAllLayersInChildren(this GameObject gameObject, int newLayerId, int layerIdToReplace = -1, int maxDepth = -1, bool includeSelf = true)
 		{
 			gameObject.transform.ReplaceAllLayersInChildren(newLayerId, layerIdToReplace, maxDepth, includeSelf);
@@ -353,7 +352,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// If <paramref name="includeSelf"/> is false then 0 = the children of its first child.</param>
 		/// <param name="includeSelf">If true, includes the GameObject itself. Default is true.</param>
 		/// <param name="includeInactive">If true, includes inactive GameObjects. Default is true.</param>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject is null.</exception>
 		public static void SetChildrenStatic(this GameObject gameObject, bool makeItStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true)
 		{
 			gameObject.transform.SetChildrenStatic(makeItStatic, maxDepth, includeSelf, includeInactive);
@@ -370,7 +369,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// If <paramref name="includeSelf"/> is false then 0 = the children of its first parent.</param>
 		/// <param name="includeSelf">If true, includes the GameObject itself. Default is true.</param>
 		/// <param name="includeInactive">If true, includes inactive GameObjects. Default is true.</param>
-		/// <exception cref="ArgumentNullException">Thrown when gameObject is null.</exception>
+		/// <exception cref="System.ArgumentNullException">Thrown when gameObject is null.</exception>
 		public static void SetParentsStatic(this GameObject gameObject, bool isStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true)
 		{
 			gameObject.transform.SetParentsStatic(isStatic, maxDepth, includeSelf, includeInactive);

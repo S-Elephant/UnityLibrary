@@ -58,7 +58,7 @@ namespace UnityLibraryTests.StringOperationsTests
 			Action act = () => StringOperations.TakeFirst(input, length);
 
 			// Assert.
-			Assert.Throws<ArgumentOutOfRangeException>(() => StringOperations.TakeFirst(input, length));
+			Assert.Throws<ArgumentOutOfRangeException>(act);
 		}
 
 		/// <summary>

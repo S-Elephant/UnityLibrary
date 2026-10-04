@@ -1,4 +1,5 @@
-﻿using System.Linq;
+﻿using System.Collections.Generic;
+using System.Linq;
 using Elephant.UnityLibrary.Coroutines;
 using UnityEditor;
 using UnityEngine;
@@ -9,7 +10,7 @@ namespace Elephant.UnityLibrary.EditorOnly
 	/// Custom <see cref="CoroutineStarter"/> editor for Unity's inspector.
 	/// </summary>
 	[CustomEditor(typeof(CoroutineStarter))]
-	public class CoroutineStarterEditor : UnityEditor.Editor
+	public class CoroutineStarterEditor : Editor
 	{
 		/// <summary>
 		/// The target script that is shown in the inspector.
@@ -52,14 +53,12 @@ namespace Elephant.UnityLibrary.EditorOnly
 			var groupedData = _coroutineStarter.CoroutineData
 				.GroupBy(kvp => kvp.Value.MainCategory)
 				.OrderBy(group => group.Key) // Order by MainCategory.
-				.ThenBy(group => group.Select(x => x.Value.SubCategory))
-				.ThenBy(group => group.Select(x => x.Key)) // Order by coroutine name.
-				.ToDictionary(g => g.Key, g => g.Select(kvp => kvp).ToList());
+				.ToDictionary(g => g.Key, g => g.OrderBy(kvp => kvp.Value.SubCategory).ThenBy(kvp => kvp.Key).ToList());
 
 			if (GUILayout.Button("Kill all tracked"))
 				_coroutineStarter.StopAllTrackedCoroutines();
 
-			if (GUILayout.Button("Kill all globally"))
+			if (GUILayout.Button("Kill all on this component"))
 				_coroutineStarter.StopAllCoroutines();
 
 			if (GUILayout.Button("Refresh this inspector window"))
@@ -68,14 +67,14 @@ namespace Elephant.UnityLibrary.EditorOnly
 			foreach (var groupedDataKvp in groupedData)
 			{
 				EditorGUILayout.LabelField(groupedDataKvp.Key);
-				foreach (var coroutineValueKvp in groupedDataKvp.Value)
+				foreach (KeyValuePair<string, CoroutineStarter.CoroutineValue> coroutineValueKvp in groupedDataKvp.Value)
 				{
 					EditorGUILayout.BeginHorizontal();
 					GUI.enabled = false;
 					EditorGUILayout.TextField($"{coroutineValueKvp.Value.CallerName} ▶ {coroutineValueKvp.Key}");
 					GUI.enabled = true;
 					if (GUILayout.Button("Kill"))
-						_coroutineStarter.StopCoroutine(coroutineValueKvp.Value.Coroutine);
+						_coroutineStarter.StopTrackedCoroutine(coroutineValueKvp.Key);
 					EditorGUILayout.EndHorizontal();
 				}
 			}

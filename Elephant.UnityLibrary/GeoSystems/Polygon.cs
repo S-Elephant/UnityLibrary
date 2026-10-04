@@ -1,6 +1,5 @@
 ﻿#nullable enable
 
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -18,8 +17,8 @@ namespace Elephant.UnityLibrary.GeoSystems
 	/// Note that duplicate vertices are not allowed because they would create a self-intersecting boundary.
 	/// </summary>
 	[DebuggerDisplay("{DebuggerDisplay,nq}")]
-	[Serializable]
-	public class Polygon : Surface, IPolygonal, IDisposable
+	[System.Serializable]
+	public class Polygon : Surface, IPolygonal, System.IDisposable
 	{
 		/// <inheritdoc/>
 		public override GeometryType GeometryType => GeometryType.Polygon;
@@ -32,12 +31,33 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <summary>
 		/// Can be only 1 ring.
 		/// </summary>
-		public Ring ExteriorRing { get; set; } = new();
+		public Ring ExteriorRing
+		{
+			get => _exteriorRing;
+			set
+			{
+				if (value == null)
+					throw new System.ArgumentNullException(nameof(value));
+				_exteriorRing.RemoveParent(this);
+				_exteriorRing = value;
+				_exteriorRing.AddParent(this);
+				MarkAsDirty();
+			}
+		}
+
+		/// <summary>
+		/// Exterior boundary linked to this polygon for cache invalidation.
+		/// </summary>
+		private Ring _exteriorRing = new();
+
+		/// <summary>
+		/// Interior rings currently linked to this polygon.
+		/// </summary>
+		private readonly List<Geometry> _attachedInteriorRings = new();
 
 		/// <summary>
 		/// A.k.a. holes. Can be 0 or more rings.
 		/// </summary>
-		[SerializeField]
 		private readonly ObservableCollection<Ring> _interiorRings = new();
 
 		/// <summary>
@@ -57,6 +77,8 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public Polygon()
 		{
 			_interiorRings.CollectionChanged += InteriorRingsOnCollectionChanged;
+			_exteriorRing.AddParent(this);
+			SynchronizeChildParents(InteriorRings, _attachedInteriorRings);
 		}
 
 		/// <summary>
@@ -68,11 +90,14 @@ namespace Elephant.UnityLibrary.GeoSystems
 
 			_interiorRings = new(interiorRings);
 			_interiorRings.CollectionChanged += InteriorRingsOnCollectionChanged;
+			_exteriorRing.AddParent(this);
+			SynchronizeChildParents(InteriorRings, _attachedInteriorRings);
 		}
 
+		/// <summary>Refreshes parent links when interior rings change.</summary>
 		private void InteriorRingsOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
 		{
-			MarkAsDirty();
+			UpdateChildParents(InteriorRings, _attachedInteriorRings, e);
 		}
 
 		/// <summary>
@@ -138,34 +163,43 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <inheritdoc/>
 		protected override Vector2 CalculateCentroid()
 		{
-			ObservableCollection<GeometryLine> allLines = ExteriorRing.Lines;
-			if (allLines.Count < 3)
+			Vector2 exteriorCentroid = CalculateRingCentroid(ExteriorRing, out double totalArea);
+			double weightedX = exteriorCentroid.x * totalArea;
+			double weightedY = exteriorCentroid.y * totalArea;
+			foreach (Ring ring in InteriorRings)
 			{
-				return Vector2.zero;
+				Vector2 centroid = CalculateRingCentroid(ring, out double area);
+				weightedX -= centroid.x * area;
+				weightedY -= centroid.y * area;
+				totalArea -= area;
 			}
+			return totalArea == 0 ? Vector2.zero : new Vector2((float)(weightedX / totalArea), (float)(weightedY / totalArea));
+		}
 
-			float accumulatedArea = 0.0f;
-			float centerX = 0.0f;
-			float centerY = 0.0f;
+		/// <summary>
+		/// Calculates a ring's centroid and unsigned area relative to a nearby origin.
+		/// </summary>
+		private static Vector2 CalculateRingCentroid(Ring ring, out double area)
+		{
+			area = 0;
+			if (ring.Lines.Count < 3)
+				return Vector2.zero;
 
-			for (int i = 0; i < allLines.Count; i++)
+			Vector2 origin = ring.Lines[0].Start.Position;
+			double crossSum = 0, xSum = 0, ySum = 0;
+			foreach (GeometryLine line in ring.Lines)
 			{
-				Vector2 currentPoint = allLines[i].Start.Position;
-				Vector2 nextPoint = i + 1 < allLines.Count ? allLines[i + 1].Start.Position : allLines[0].Start.Position;
-				float tempArea = currentPoint.x * nextPoint.y - nextPoint.x * currentPoint.y;
-				accumulatedArea += tempArea;
-				centerX += (currentPoint.x + nextPoint.x) * tempArea;
-				centerY += (currentPoint.y + nextPoint.y) * tempArea;
+				double x1 = (double)line.Start.Position.x - origin.x;
+				double y1 = (double)line.Start.Position.y - origin.y;
+				double x2 = (double)line.End.Position.x - origin.x;
+				double y2 = (double)line.End.Position.y - origin.y;
+				double cross = x1 * y2 - x2 * y1;
+				crossSum += cross;
+				xSum += (x1 + x2) * cross;
+				ySum += (y1 + y2) * cross;
 			}
-
-			if (accumulatedArea == 0)
-				return Vector2.zero;
-
-			accumulatedArea *= 0.5f;
-			centerX /= (6.0f * accumulatedArea);
-			centerY /= (6.0f * accumulatedArea);
-
-			return new Vector2(centerX, centerY);
+			area = System.Math.Abs(crossSum) * 0.5;
+			return crossSum == 0 ? Vector2.zero : new Vector2((float)(origin.x + xSum / (3 * crossSum)), (float)(origin.y + ySum / (3 * crossSum)));
 		}
 
 		/// <summary>
@@ -187,25 +221,18 @@ namespace Elephant.UnityLibrary.GeoSystems
 			foreach (Ring interiorRing in InteriorRings)
 				area -= CalculateRingArea(interiorRing);
 
-			return Math.Abs(area);
+			return System.Math.Abs(area);
 		}
 
 		/// <summary>
 		/// Calculates the signed area of a ring.
 		/// </summary>
 		/// <param name="ring">Ring for which to calculate the area.</param>
-		/// <returns>Signed area of the ring.</returns>
+		/// <returns>Unsigned area of the ring.</returns>
 		private float CalculateRingArea(Ring ring)
 		{
-			float area = 0f;
-			List<Vector2> points = ring.Lines.SelectMany(line => new[] { line.Start.Position, line.End.Position }).Distinct().ToList();
-			for (int i = 0; i < points.Count; i++)
-			{
-				Vector2 p1 = points[i];
-				Vector2 p2 = points[(i + 1) % points.Count]; // Wrap around to the first point
-				area += (p1.x * p2.y) - (p2.x * p1.y);
-			}
-			return area * 0.5f;
+			CalculateRingCentroid(ring, out double area);
+			return (float)area;
 		}
 
 		/// <inheritdoc/>
@@ -216,7 +243,6 @@ namespace Elephant.UnityLibrary.GeoSystems
 				interiorRing.Recalculate();
 
 			base.Recalculate();
-			InvokeOnRecalculated();
 		}
 
 		/// <summary>
@@ -285,56 +311,32 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public static Polygon FromWktString(string wktString)
 		{
 			Polygon polygon = new();
+			List<List<List<Vector2>>> geometry = WktPolygonParser.ParseWkt(wktString);
+			if (geometry.Count == 0)
+				return polygon;
 
-			// Assuming the input string is "POLYGON ((...))" or "POLYGON ((...),(...))"
-			// Remove the POLYGON keyword and trim leading/trailing spaces and parentheses.
-			string polygonData = WktPolygonParser.SanitizeWktString(wktString).Substring("POLYGON".Length).Trim('(', ')');
-
-			// Split the data into exterior and interior rings
-			string[] rings = polygonData.Split(new[] { "), (" }, StringSplitOptions.RemoveEmptyEntries);
-
-			for (int i = 0; i < rings.Length; i++)
+			for (int i = 0; i < geometry[0].Count; i++)
 			{
-				string ringString = rings[i];
+				List<Vector2> points = geometry[0][i];
 				Ring ring = new();
-
-				// Split the ring into coordinates.
-				string[] coords = ringString.Trim().Split(',');
-
-				// Previous point to connect lines.
-				GeometryVertex? prevVertex = null;
-
-				foreach (string coord in coords)
+				if (points.Count > 1)
 				{
-					string[] parts = coord.Trim().Split(' ');
-					if (parts.Length == 2 && float.TryParse(parts[0], out float x) && float.TryParse(parts[1], out float y))
+					int count = points[0].Equals(points[points.Count - 1]) ? points.Count - 1 : points.Count;
+					GeometryVertex first = new(points[0]);
+					GeometryVertex previous = first;
+					for (int j = 1; j < count; j++)
 					{
-						GeometryVertex vertex = new() { Position = new Vector2(x, y) };
-
-						if (prevVertex != null)
-						{
-							// Create a line from the previous vertex to the current vertex.
-							GeometryLine line = new() { Start = prevVertex, End = vertex };
-							ring.Lines.Add(line);
-						}
-						prevVertex = vertex;
+						GeometryVertex next = new(points[j]);
+						ring.Lines.Add(new GeometryLine(previous, next));
+						previous = next;
 					}
+					ring.Lines.Add(new GeometryLine(previous, first));
 				}
-
-				// Close the ring by connecting the last vertex to the first one, if not already connected.
-				if (ring.Lines.Count > 0 && ring.Lines[0].Start != prevVertex)
-				{
-					GeometryLine closingLine = new() { Start = prevVertex, End = ring.Lines[0].Start };
-					ring.Lines.Add(closingLine);
-				}
-
-				// Assign the ring to the polygon.
-				if (i == 0) // The first ring is the exterior ring.
+				if (i == 0)
 					polygon.ExteriorRing = ring;
-				else // Subsequent rings are interior rings (holes).
+				else
 					polygon.InteriorRings.Add(ring);
 			}
-
 			return polygon;
 		}
 
@@ -364,7 +366,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 
 			// Split the input string by commas and spaces to extract individual coordinate strings.
 			// StringSplitOptions.RemoveEmptyEntries removes any empty entries resulting from consecutive delimiters.
-			string[] coords = ringString.Split(new[] { ',', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+			string[] coords = ringString.Split(new[] { ',', ' ' }, System.StringSplitOptions.RemoveEmptyEntries);
 
 			// Loop through the array of coordinate strings.
 			// Increment by 2 each time since points are represented by pairs of coordinates (x and y).
@@ -417,19 +419,10 @@ namespace Elephant.UnityLibrary.GeoSystems
 			}
 		}
 
+		/// <summary>Translates every distinct corner in a ring once.</summary>
 		private void ApplyTranslationToRing(Ring ring, Vector2 translation)
 		{
-			int lastIndex = ring.Lines.Count - 1;
-			for (int index = 0; index < ring.Lines.Count; index++)
-			{
-				GeometryLine line = ring.Lines[index];
-
-				if (index == 0)
-					line.Start.Position += translation;
-
-				if (ring.IsOpen() || index != lastIndex)
-					line.End.Position += translation;
-			}
+			ring.Translate(translation, Space.Self);
 		}
 
 		/// <inheritdoc/>
@@ -456,7 +449,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 
 			result.ExteriorRing = ExteriorRing.DeepCloneTyped();
 			foreach (Ring interiorRing in InteriorRings)
-				result.InteriorRings.Add(interiorRing);
+				result.InteriorRings.Add(interiorRing.DeepCloneTyped());
 
 			return result;
 		}
@@ -473,6 +466,8 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public void Dispose()
 		{
 			_interiorRings.CollectionChanged -= InteriorRingsOnCollectionChanged;
+			_exteriorRing.RemoveParent(this);
+			SynchronizeChildParents(System.Array.Empty<Geometry>(), _attachedInteriorRings);
 		}
 	}
 }

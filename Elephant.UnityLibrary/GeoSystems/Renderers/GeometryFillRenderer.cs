@@ -66,12 +66,16 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		/// </summary>
 		private bool _isAwakeCalled = false;
 
+		/// <summary>Material created by this component.</summary>
+		private Material _ownedMaterial = null!;
+
 		/// <summary>
 		/// Awake.
 		/// </summary>
 		private void Awake()
 		{
-			FillMesh = new();
+			if (FillMesh == null)
+				FillMesh = new();
 			_isAwakeCalled = true;
 		}
 
@@ -82,6 +86,13 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		{
 			if (RefreshOnStart)
 				Refresh();
+		}
+
+		/// <summary>Release the mesh and material created by this component.</summary>
+		private void OnDestroy()
+		{
+			GeometryResources.DestroyOwned(FillMesh);
+			GeometryResources.DestroyOwned(_ownedMaterial);
 		}
 
 		/// <summary>
@@ -115,7 +126,7 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		}
 
 		/// <summary>
-		/// Returns a new list of vertices adjusted by the gameObject's transform position.
+		/// Transforms local vertices using the complete transform, or returns world-space input unchanged.
 		/// </summary>
 		/// <returns>The vertices in world space.</returns>
 		public IEnumerable<Vector3> VerticesInWorldSpace()
@@ -123,7 +134,7 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 			if (UseWorldSpaceOnly)
 				return Vertices;
 
-			return Vertices.Select(vertex => transform.position + vertex);
+			return Vertices.Select(vertex => transform.TransformPoint(vertex));
 		}
 
 		/// <summary>
@@ -139,34 +150,30 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		/// </summary>
 		public virtual void Refresh()
 		{
-			FillMesh = new Mesh();
-			GetComponent<MeshFilter>().mesh = FillMesh;
+			if (FillMesh == null)
+				FillMesh = new Mesh();
+			GetComponent<MeshFilter>().sharedMesh = FillMesh;
 			DrawMesh(VerticesInWorldSpace());
-			var meshRenderer = GetComponent<MeshRenderer>();
+			MeshRenderer meshRenderer = GetComponent<MeshRenderer>();
 
-			if (meshRenderer.material != null)
-				Destroy(meshRenderer.material);
-			meshRenderer.material = CreateDefaultMaterial();
-			meshRenderer.material.color = FillColor;
+			GeometryResources.DestroyOwned(_ownedMaterial);
+			_ownedMaterial = CreateDefaultMaterial();
+			meshRenderer.sharedMaterial = _ownedMaterial;
+			_ownedMaterial.color = FillColor;
 		}
 
 		/// <summary>
-		/// Create and configure the mesh.
+		/// Creates a local-space mesh from a simple planar polygon in world space.
 		/// </summary>
 		protected virtual void DrawMesh(IEnumerable<Vector3> vertices)
 		{
 			FillMesh.Clear();
 
-			// Assign vertices
-			FillMesh.vertices = vertices.ToArray();
-
-			// Create triangles. These are the indices into the vertices array.
-			// For a triangle, you need to specify three indices.
-			int[] triangles =
-			{
-				0, 1, 2, // This will draw one triangle.
-			};
-			FillMesh.triangles = triangles;
+			Vector3[] localVertices = vertices.Select(vertex => transform.InverseTransformPoint(vertex)).ToArray();
+			FillMesh.indexFormat = localVertices.Length > ushort.MaxValue
+				? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+			FillMesh.vertices = localVertices;
+			FillMesh.triangles = PolygonTriangulator.Triangulate(localVertices);
 
 			// Optionally, update the normals of the mesh.
 			FillMesh.RecalculateNormals();
@@ -179,6 +186,103 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		{
 			if (_isAwakeCalled && FillMesh && Application.isPlaying)
 				DrawMesh(VerticesInWorldSpace());
+		}
+
+		/// <summary>Triangulates a simple planar polygon while preserving its winding.</summary>
+		private static class PolygonTriangulator
+		{
+			/// <summary>Returns triangle indices. Degenerate or untriangulatable input returns no triangles.</summary>
+			public static int[] Triangulate(IReadOnlyList<Vector3> vertices)
+			{
+				List<int> remaining = new();
+				for (int i = 0; i < vertices.Count; i++)
+				{
+					if (i == 0 || !vertices[i].Equals(vertices[i - 1]))
+						remaining.Add(i);
+				}
+				if (remaining.Count > 1 && vertices[remaining[0]].Equals(vertices[remaining[remaining.Count - 1]]))
+					remaining.RemoveAt(remaining.Count - 1);
+				if (remaining.Count < 3)
+					return System.Array.Empty<int>();
+
+				Vector3 origin = vertices[remaining[0]];
+				double normalX = 0, normalY = 0, normalZ = 0;
+				for (int i = 0; i < remaining.Count; i++)
+				{
+					Vector3 first = vertices[remaining[i]];
+					Vector3 second = vertices[remaining[(i + 1) % remaining.Count]];
+					normalX += Cross(origin, first, second, 0);
+					normalY += Cross(origin, first, second, 1);
+					normalZ += Cross(origin, first, second, 2);
+				}
+				int axis = System.Math.Abs(normalX) > System.Math.Abs(normalY) ? 0 : 1;
+				double area = axis == 0 ? normalX : normalY;
+				if (System.Math.Abs(normalZ) > System.Math.Abs(area))
+				{
+					axis = 2;
+					area = normalZ;
+				}
+				if (area == 0 || double.IsNaN(area) || double.IsInfinity(area))
+					return System.Array.Empty<int>();
+
+				double winding = area > 0 ? 1 : -1;
+				List<int> triangles = new((remaining.Count - 2) * 3);
+				while (remaining.Count > 2)
+				{
+					bool clipped = false;
+					for (int i = 0; i < remaining.Count; i++)
+					{
+						int previous = remaining[(i + remaining.Count - 1) % remaining.Count];
+						int current = remaining[i];
+						int next = remaining[(i + 1) % remaining.Count];
+						double cross = Cross(vertices[previous], vertices[current], vertices[next], axis) * winding;
+						if (cross < 0)
+							continue;
+						if (cross == 0)
+						{
+							remaining.RemoveAt(i);
+							clipped = true;
+							break;
+						}
+
+						bool containsVertex = false;
+						foreach (int candidate in remaining)
+						{
+							if (candidate == previous || candidate == current || candidate == next)
+								continue;
+							Vector3 point = vertices[candidate];
+							if (Cross(vertices[previous], vertices[current], point, axis) * winding >= 0 &&
+								Cross(vertices[current], vertices[next], point, axis) * winding >= 0 &&
+								Cross(vertices[next], vertices[previous], point, axis) * winding >= 0)
+							{
+								containsVertex = true;
+								break;
+							}
+						}
+						if (containsVertex)
+							continue;
+
+						triangles.Add(previous);
+						triangles.Add(current);
+						triangles.Add(next);
+						remaining.RemoveAt(i);
+						clipped = true;
+						break;
+					}
+					if (!clipped)
+						return System.Array.Empty<int>();
+				}
+				return triangles.ToArray();
+			}
+
+			/// <summary>Computes signed double area after dropping the selected coordinate axis.</summary>
+			private static double Cross(Vector3 first, Vector3 second, Vector3 third, int axis)
+			{
+				int x = (axis + 1) % 3;
+				int y = (axis + 2) % 3;
+				return ((double)second[x] - first[x]) * ((double)third[y] - first[y])
+					- ((double)second[y] - first[y]) * ((double)third[x] - first[x]);
+			}
 		}
 	}
 }

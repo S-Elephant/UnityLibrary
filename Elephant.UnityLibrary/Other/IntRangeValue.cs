@@ -1,5 +1,4 @@
-﻿using System;
-using UnityEngine;
+﻿using UnityEngine;
 
 // Note to developers: Don't use generics here because Unity and generic serialization is.. You know.. Pretty much non-existent.
 namespace Elephant.UnityLibrary.Other
@@ -7,7 +6,7 @@ namespace Elephant.UnityLibrary.Other
 	/// <summary>
 	/// Represents an integer value within a specified range, with methods to handle clamping and percentage calculations.
 	/// </summary>
-	[Serializable]
+	[System.Serializable]
 	public class IntRangeValue
 	{
 		/// <inheritdoc cref="Min"/>
@@ -74,14 +73,14 @@ namespace Elephant.UnityLibrary.Other
 			{
 				// Calculate the percentage of the current value within the range [Min, Max].
 				// If Max is greater than Min, compute the percentage; otherwise, return 0f.
-				return (Max > Min) ? (float)(Value - Min) / (Max - Min) : 0f;
+				return (Max > Min) ? (float)(((double)Value - Min) / ((double)Max - Min)) : 0f;
 			}
 
 			set
 			{
 				// Calculate the corresponding value based on the given percentage.
 				// Scale the percentage to the range [Min, Max] and clamp the result.
-				Value = Mathf.Clamp(Mathf.RoundToInt(Min + value * (Max - Min)), Min, Max);
+				Value = (int)System.Math.Round(Min + Mathf.Clamp01(value) * ((double)Max - Min));
 			}
 		}
 
@@ -203,7 +202,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>True if the <see cref="IntRangeValue"/> instance's value is equal to the integer value; otherwise, false.</returns>
 		public static bool operator ==(IntRangeValue a, int b)
 		{
-			return a._value == b;
+			return !(a is null) && a._value == b;
 		}
 
 		/// <summary>
@@ -214,7 +213,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>True if the <see cref="IntRangeValue"/> instance's value is not equal to the integer value; otherwise, false.</returns>
 		public static bool operator !=(IntRangeValue a, int b)
 		{
-			return a._value != b;
+			return !(a == b);
 		}
 
 		/// <summary>
@@ -313,7 +312,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>True if both instances have the same values, min, and max; otherwise, false.</returns>
 		public static bool operator ==(IntRangeValue a, IntRangeValue b)
 		{
-			return a._value == b._value && a._min == b._min && a._max == b._max;
+			return ReferenceEquals(a, b) || (!(a is null) && !(b is null) && a.Equals(b));
 		}
 
 		/// <summary>
@@ -391,6 +390,8 @@ namespace Elephant.UnityLibrary.Other
 		/// <inheritdoc/>
 		public override int GetHashCode()
 		{
+			// Value-based hashing is intentional. Do not mutate a range used as a hash key.
+			// ReSharper disable NonReadonlyMemberInGetHashCode
 			unchecked
 			{
 				int hashCode = _value.GetHashCode();
@@ -398,6 +399,7 @@ namespace Elephant.UnityLibrary.Other
 				hashCode = (hashCode * 397) ^ _max.GetHashCode();
 				return hashCode;
 			}
+			// ReSharper restore NonReadonlyMemberInGetHashCode
 		}
 	}
 }

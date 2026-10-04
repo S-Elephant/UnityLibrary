@@ -55,10 +55,10 @@ namespace Elephant.UnityLibrary.Clockworks
 		}
 
 		/// <inheritdoc cref="Day"/>
-		[SerializeField] [Min(0)] private int _day;
+		[SerializeField] [Min(1)] private int _day = 1;
 
 		/// <summary>
-		/// Current day. Starts at 0.
+		/// One-based day of the month. Day 1 is the first calendar day.
 		/// </summary>
 		public int Day
 		{
@@ -121,11 +121,11 @@ namespace Elephant.UnityLibrary.Clockworks
 		/// <param name="timeScale">How fast virtual time progresses.</param>
 		/// <param name="year">Initial year.</param>
 		/// <param name="month">Initial month.</param>
-		/// <param name="day">Initial day of the month.</param>
+		/// <param name="day">One-based initial day of the month.</param>
 		/// <param name="hour">Initial hour of the day.</param>
 		/// <param name="minute">Initial minute.</param>
 		/// <param name="second">Initial second.</param>
-		public VirtualTimeManager(float timeScale = 30f, int year = 2024, int month = 1, int day = 0, int hour = 0, int minute = 0, float second = 0f)
+		public VirtualTimeManager(float timeScale = 30f, int year = 2024, int month = 1, int day = 1, int hour = 0, int minute = 0, float second = 0f)
 		{
 			TimeScale = timeScale;
 			Year = year;
@@ -141,7 +141,7 @@ namespace Elephant.UnityLibrary.Clockworks
 		/// </summary>
 		/// <param name="year">Initial year.</param>
 		/// <param name="month">Initial month.</param>
-		/// <param name="day">Initial day of the month.</param>
+		/// <param name="day">One-based initial day of the month.</param>
 		/// <param name="hour">Initial hour of the day.</param>
 		/// <param name="minute">Initial minute.</param>
 		/// <param name="second">Initial second.</param>
@@ -219,13 +219,7 @@ namespace Elephant.UnityLibrary.Clockworks
 				return Mathf.Lerp(IntensityMin, IntensityMax, middayFactor);
 			}
 
-			// Adjust for evening hours.
-			if (hour > 18)
-				hour -= 24;
-
-			// Fade out to minIntensity towards midnight and from midnight towards morning.
-			float nightFactor = 1 - Mathf.Abs(hour + 6) / 6; // Lowest at midnight.
-			return Mathf.Lerp(IntensityMin, IntensityMax, nightFactor);
+			return IntensityMin;
 		}
 
 		/// <summary>
@@ -239,6 +233,8 @@ namespace Elephant.UnityLibrary.Clockworks
 		/// <summary>
 		/// Returns the <see cref="SeasonType"/> based on the <paramref name="month"/> and <paramref name="day"/>.
 		/// </summary>
+		/// <param name="month">Calendar month, starting at 1.</param>
+		/// <param name="day">Calendar day, starting at 1.</param>
 		public static SeasonType Season(int month, int day)
 		{
 			// Check for winter: December 21st to March 20th.
@@ -513,7 +509,7 @@ namespace Elephant.UnityLibrary.Clockworks
 		}
 
 		/// <summary>
-		/// Returns the current date in European format (DD/MM/YYYY).
+		/// Returns the current date in European format (DD-MM-YYYY) using a one-based calendar day.
 		/// </summary>
 		/// <returns>A string representing the current date in European format.</returns>
 		public string ToDateEuropeanFormat()

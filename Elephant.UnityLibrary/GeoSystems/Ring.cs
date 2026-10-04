@@ -1,12 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.Linq;
+using Elephant.UnityLibrary.Core;
 using Elephant.UnityLibrary.Extensions;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 
 namespace Elephant.UnityLibrary.GeoSystems
 {
@@ -14,8 +13,8 @@ namespace Elephant.UnityLibrary.GeoSystems
 	/// Polygon ring.
 	/// </summary>
 	[DebuggerDisplay("{DebuggerDisplay,nq}")]
-	[Serializable]
-	public class Ring : Lineal, ICloneable, IDisposable
+	[System.Serializable]
+	public class Ring : Lineal, System.ICloneable, System.IDisposable
 	{
 		/// <inheritdoc/>
 		public override GeometryType GeometryType => GeometryType.Ring;
@@ -23,8 +22,12 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <summary>
 		/// All lines that make this ring.
 		/// </summary>
-		[SerializeField]
 		private readonly ObservableCollection<GeometryLine> _lines = new();
+
+		/// <summary>
+		/// Children currently linked to this ring for cache invalidation.
+		/// </summary>
+		private readonly List<Geometry> _attachedLines = new();
 
 		/// <summary>
 		/// All lines that make this ring.
@@ -44,8 +47,17 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <summary>
 		/// Returns true if this ring is closed (meaning that the start and endpoint are the same).
 		/// </summary>
-		// ReSharper disable once PossibleUnintendedReferenceComparison
-		public bool IsClosed() => Lines.Count > 2 && Lines[0].Start == Lines.Last().End;
+		public bool IsClosed()
+		{
+			if (Lines.Count < 3)
+				return false;
+			for (int i = 0; i < Lines.Count; i++)
+			{
+				if (Lines[i].End.Position != Lines[(i + 1) % Lines.Count].Start.Position)
+					return false;
+			}
+			return true;
+		}
 
 		/// <summary>
 		/// Returns true if this ring is open (meaning that the start and endpoint are not the same).
@@ -65,6 +77,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public Ring()
 		{
 			Lines.CollectionChanged += LinesOnCollectionChanged;
+			SynchronizeChildParents(Lines, _attachedLines);
 		}
 
 		/// <summary>
@@ -74,11 +87,13 @@ namespace Elephant.UnityLibrary.GeoSystems
 		{
 			_lines = new(lines);
 			Lines.CollectionChanged += LinesOnCollectionChanged;
+			SynchronizeChildParents(Lines, _attachedLines);
 		}
 
+		/// <summary>Refreshes parent links when lines are added, removed, or replaced.</summary>
 		private void LinesOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
 		{
-			MarkAsDirty();
+			UpdateChildParents(Lines, _attachedLines, e);
 		}
 
 		/// <inheritdoc/>
@@ -131,7 +146,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 				float midY = (line.Start.Position.y + line.End.Position.y) / 2;
 
 				// Calculate length of the line.
-				double length = Math.Sqrt(Math.Pow(line.End.Position.x - line.Start.Position.x, 2) + Math.Pow(line.End.Position.y - line.Start.Position.y, 2));
+				double length = System.Math.Sqrt(System.Math.Pow(line.End.Position.x - line.Start.Position.x, 2) + System.Math.Pow(line.End.Position.y - line.Start.Position.y, 2));
 
 				// Add weighted midpoints.
 				sumX += midX * length;
@@ -140,13 +155,13 @@ namespace Elephant.UnityLibrary.GeoSystems
 			}
 
 			// Divide by total length to get the weighted average.
-			return new Vector2((float)sumX / (float)totalLength, (float)sumY / (float)totalLength);
+			return totalLength == 0 ? Vector2.zero : new Vector2((float)(sumX / totalLength), (float)(sumY / totalLength));
 		}
 
 		/// <inheritdoc/>
 		public override void RotateAroundPivotUsingRad(float clockwiseAngleInRadians, Vector2 pivot)
 		{
-			List<GeometryVertex> vertices = AllVertices();
+			IEnumerable<GeometryVertex> vertices = Lines.SelectMany(line => line.AllVertices()).Distinct(ReferenceComparer<GeometryVertex>.Instance);
 
 			foreach (GeometryVertex vertex in vertices)
 				vertex.RotateAroundPivot(clockwiseAngleInRadians, pivot);
@@ -155,28 +170,12 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <inheritdoc/>
 		public override void Translate(Vector2 translation, Space space = Space.Self)
 		{
-			switch (space)
-			{
-				case Space.World:
-					// Determine the offset needed to move the current center to the new center (translation vector) minus offset.
-					Vector2 effectiveTranslation = translation - CalculateCenter();
+			if (space != Space.Self && space != Space.World)
+				throw new System.ArgumentOutOfRangeException(nameof(space));
 
-					// Apply this translation to each line in the ring.
-					foreach (GeometryLine line in Lines)
-					{
-						// Translate each line by the calculated translation vector.
-						line.Start.Position += effectiveTranslation;
-						line.End.Position += effectiveTranslation;
-					}
-					break;
-				case Space.Self:
-					foreach (GeometryLine line in Lines)
-						line.Translate(translation, space);
-					break;
-				default:
-					Debug.LogError($"$Missing case-statement. Got {space}. No translation applied.");
-					return;
-			}
+			Vector2 offset = space == Space.World ? translation - CalculateCenter() : translation;
+			foreach (GeometryVertex vertex in Lines.SelectMany(line => line.AllVertices()).Distinct(ReferenceComparer<GeometryVertex>.Instance))
+				vertex.Position += offset;
 		}
 
 		/// <inheritdoc/>
@@ -185,6 +184,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 			List<GeometryVertex> allVertices = new();
 
 			int lastLineIndex = Lines.Count - 1;
+			bool isOpen = IsOpen();
 			for (int index = 0; index < Lines.Count; index++)
 			{
 				GeometryLine line = Lines[index];
@@ -198,7 +198,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 					// Only add the last line end point if it's not the last line because the
 					// endpoint of the last line is the start point of the first line.
 					// This only applies if the ring is closed.
-					if (IsOpen() || index != lastLineIndex)
+					if (isOpen || index != lastLineIndex)
 						allVertices.Add(line.End);
 				}
 			}
@@ -229,6 +229,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public void Dispose()
 		{
 			Lines.CollectionChanged -= LinesOnCollectionChanged;
+			SynchronizeChildParents(System.Array.Empty<Geometry>(), _attachedLines);
 		}
 	}
 }

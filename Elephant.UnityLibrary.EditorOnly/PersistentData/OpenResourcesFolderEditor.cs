@@ -1,6 +1,4 @@
-﻿using System.Diagnostics;
-using UnityEditor;
-using UnityEngine;
+﻿using UnityEditor;
 
 namespace Elephant.UnityLibrary.EditorOnly.PersistentData
 {
@@ -15,23 +13,28 @@ namespace Elephant.UnityLibrary.EditorOnly.PersistentData
 		private const string ResourcesFolder = "Resources";
 
 		/// <summary>
-		/// Menu item in Unity Editor to open the specified Resources subfolder in Windows Explorer.
+		/// Menu item in Unity Editor to open the specified Resources subfolder in the host platform's file manager.
 		/// </summary>
 		[MenuItem(SettingsEditor.MenuPrefix + "Open Resources folder")]
 		public static void OpenFolder()
 		{
-			string fullPath = System.IO.Path.Combine(Application.dataPath, ResourcesFolder);
+			string fullPath = System.IO.Path.Combine(UnityEngine.Application.dataPath, ResourcesFolder);
 
-#if UNITY_EDITOR_WIN
-			OpenInExplorer(fullPath.Replace("/", "\\"));
-#elif UNITY_EDITOR_OSX
-			OpenInFinder(fullPath.Replace("\\", "/"));
-#elif UNITY_EDITOR_LINUX
-			OpenInFileManager(fullPath.Replace("\\", "/"));
-#endif
+			// Select the host platform when the menu item runs.
+			switch (UnityEngine.Application.platform)
+			{
+				case UnityEngine.RuntimePlatform.WindowsEditor:
+					OpenInExplorer(fullPath.Replace("/", "\\"));
+					break;
+				case UnityEngine.RuntimePlatform.OSXEditor:
+					OpenInFinder(fullPath.Replace("\\", "/"));
+					break;
+				case UnityEngine.RuntimePlatform.LinuxEditor:
+					OpenInFileManager(fullPath.Replace("\\", "/"));
+					break;
+			}
 		}
 
-#if UNITY_EDITOR_WIN
 		/// <summary>
 		/// Opens the specified path in Windows Explorer.
 		/// </summary>
@@ -39,11 +42,11 @@ namespace Elephant.UnityLibrary.EditorOnly.PersistentData
 		private static void OpenInExplorer(string path)
 		{
 			if (System.IO.Directory.Exists(path))
-				Process.Start("explorer.exe", path);
+				System.Diagnostics.Process.Start("explorer.exe", path);
 			else
 				UnityEngine.Debug.LogError($"The following path does not exist: \"{path}\". Aborting.");
 		}
-#elif UNITY_EDITOR_OSX
+
 		/// <summary>
 		/// Opens the specified path in macOS Finder.
 		/// </summary>
@@ -51,11 +54,11 @@ namespace Elephant.UnityLibrary.EditorOnly.PersistentData
 		private static void OpenInFinder(string path)
 		{
 			if (System.IO.Directory.Exists(path))
-				Process.Start("open", path);
+				System.Diagnostics.Process.Start("open", path);
 			else
 				UnityEngine.Debug.LogError($"The following path does not exist: \"{path}\". Aborting.");
 		}
-#elif UNITY_EDITOR_LINUX
+
 		/// <summary>
 		/// Opens the specified path in the default Linux file manager.
 		/// </summary>
@@ -63,10 +66,9 @@ namespace Elephant.UnityLibrary.EditorOnly.PersistentData
 		private static void OpenInFileManager(string path)
 		{
 			if (System.IO.Directory.Exists(path))
-				Process.Start("xdg-open", path);
+				System.Diagnostics.Process.Start("xdg-open", path);
 			else
 				UnityEngine.Debug.LogError($"The following path does not exist: \"{path}\". Aborting.");
 		}
-#endif
 	}
 }

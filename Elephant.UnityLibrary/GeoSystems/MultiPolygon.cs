@@ -1,6 +1,5 @@
 ﻿#nullable enable
 
-using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -10,7 +9,6 @@ using Elephant.UnityLibrary.Extensions;
 using Elephant.UnityLibrary.GeoSystems.Interfaces;
 using Elephant.UnityLibrary.GeoSystems.Wkts;
 using UnityEngine;
-using Debug = UnityEngine.Debug;
 
 namespace Elephant.UnityLibrary.GeoSystems
 {
@@ -18,8 +16,8 @@ namespace Elephant.UnityLibrary.GeoSystems
 	/// A collection of zero or more polygons.
 	/// </summary>
 	[DebuggerDisplay("{DebuggerDisplay,nq}")]
-	[Serializable]
-	public class MultiPolygon : Surface, IMultiPolygonal, IDisposable
+	[System.Serializable]
+	public class MultiPolygon : Surface, IMultiPolygonal, System.IDisposable
 	{
 		/// <inheritdoc/>
 		public override GeometryType GeometryType => GeometryType.MultiPolygon;
@@ -32,8 +30,12 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <summary>
 		/// All <see cref="Polygon"/> that belong to this <see cref="MultiPolygon"/>.
 		/// </summary>
-		[SerializeField]
 		private readonly ObservableCollection<Polygon> _polygons = new();
+
+		/// <summary>
+		/// Polygons currently linked to this collection for cache invalidation.
+		/// </summary>
+		private readonly List<Geometry> _attachedPolygons = new();
 
 		/// <summary>
 		/// All <see cref="Polygon"/> that belong to this <see cref="MultiPolygon"/>.
@@ -46,6 +48,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public MultiPolygon()
 		{
 			_polygons.CollectionChanged += PolygonsOnCollectionChanged;
+			SynchronizeChildParents(Polygons, _attachedPolygons);
 		}
 
 		/// <summary>
@@ -55,11 +58,13 @@ namespace Elephant.UnityLibrary.GeoSystems
 		{
 			_polygons = new(polygons);
 			_polygons.CollectionChanged += PolygonsOnCollectionChanged;
+			SynchronizeChildParents(Polygons, _attachedPolygons);
 		}
 
+		/// <summary>Refreshes parent links when polygons change.</summary>
 		private void PolygonsOnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
 		{
-			MarkAsDirty();
+			UpdateChildParents(Polygons, _attachedPolygons, e);
 		}
 
 		/// <summary>
@@ -136,7 +141,6 @@ namespace Elephant.UnityLibrary.GeoSystems
 				polygon.Recalculate();
 
 			base.Recalculate();
-			InvokeOnRecalculated();
 		}
 
 		/// <inheritdoc/>
@@ -206,40 +210,12 @@ namespace Elephant.UnityLibrary.GeoSystems
 		/// <inheritdoc/>
 		public override void Translate(Vector2 translation, Space space = Space.Self)
 		{
-			switch (space)
-			{
-				case Space.World:
-					Vector2 multiPolygonCenter = CalculateCenter();
+			if (space != Space.Self && space != Space.World)
+				throw new System.ArgumentOutOfRangeException(nameof(space));
 
-					// Determine the offset needed to move the current center to the new center (translation vector) minus offset.
-					Vector2 effectiveTranslation = translation - multiPolygonCenter;
-
-					// Apply this translation to each polygon in the MultiPolygon.
-					foreach (Polygon polygon in Polygons)
-					{
-						foreach (GeometryLine line in polygon.ExteriorRing.Lines)
-						{
-							line.Start.Position += effectiveTranslation;
-							line.End.Position += effectiveTranslation;
-						}
-						foreach (Ring ring in polygon.InteriorRings)
-						{
-							foreach (GeometryLine line in ring.Lines)
-							{
-								line.Start.Position += effectiveTranslation;
-								line.End.Position += effectiveTranslation;
-							}
-						}
-					}
-					break;
-				case Space.Self:
-					foreach (Polygon polygon in Polygons)
-						polygon.Translate(translation, space);
-					break;
-				default:
-					Debug.LogError($"$Missing case-statement. Got {space}. No translation applied.");
-					return;
-			}
+			Vector2 offset = space == Space.World ? translation - CalculateCenter() : translation;
+			foreach (Polygon polygon in Polygons)
+				polygon.Translate(offset, Space.Self);
 		}
 
 		/// <inheritdoc/>
@@ -274,6 +250,7 @@ namespace Elephant.UnityLibrary.GeoSystems
 		public void Dispose()
 		{
 			_polygons.CollectionChanged -= PolygonsOnCollectionChanged;
+			SynchronizeChildParents(System.Array.Empty<Geometry>(), _attachedPolygons);
 		}
 	}
 }

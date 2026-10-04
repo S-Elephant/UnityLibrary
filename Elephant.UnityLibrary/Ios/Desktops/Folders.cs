@@ -1,4 +1,5 @@
-﻿using System;
+﻿#nullable enable
+
 using System.Diagnostics;
 using System.IO;
 
@@ -21,7 +22,7 @@ namespace Elephant.UnityLibrary.Ios.Desktops
 		/// <remarks>May NOT work for mobile OS variants.</remarks>
 		public static bool TryOpenFolderInOs(string? folderPath, out string? errorMessage, bool normalizeSlashes = true)
 		{
-			if (string.IsNullOrWhiteSpace(folderPath))
+			if (folderPath == null || string.IsNullOrWhiteSpace(folderPath))
 			{
 				errorMessage = "Folder path is null, empty or white-space.";
 				return false;
@@ -59,7 +60,7 @@ namespace Elephant.UnityLibrary.Ios.Desktops
 					}
 				}
 			}
-			catch (Exception exception)
+			catch (System.Exception exception)
 			{
 				errorMessage = exception.Message;
 				return false;

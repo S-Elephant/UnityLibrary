@@ -179,6 +179,21 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		/// </summary>
 		private bool _isAwakeCalled = false;
 
+		/// <summary>Reusable raycast results; grows to retain all hits without truncation.</summary>
+		private readonly List<RaycastHit2D> _mouseHits = new();
+
+		/// <summary>Meshes created by this renderer and released on refresh or destruction.</summary>
+		[SerializeField, HideInInspector] private List<Mesh> _ownedMeshes = new();
+
+		/// <summary>Material instances owned by this renderer.</summary>
+		[SerializeField, HideInInspector] private List<Material> _ownedMaterials = new();
+
+		/// <summary>Temporary editor destruction callback supplied by the Inspector.</summary>
+		private Action<UnityEngine.Object>? _destroyInEditor;
+
+		/// <summary>Temporary editor creation callback supplied by the Inspector.</summary>
+		private Action<UnityEngine.Object>? _registerCreatedInEditor;
+
 		#endregion
 
 		#region Unity Message Functions
@@ -200,6 +215,12 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 				Refresh();
 		}
 
+		/// <summary>Release generated objects and their native resources.</summary>
+		private void OnDestroy()
+		{
+			DestroyAndClearGeometryObjects();
+		}
+
 		/// <summary>
 		/// Update.
 		/// </summary>
@@ -216,16 +237,20 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		{
 			if (Input.GetMouseButtonDown(0))
 			{
-				Vector2 rayOrigin;
 				if (inputCamera == null)
-					rayOrigin = Camera.main.ScreenToWorldPoint(Input.mousePosition);
-				else
-					rayOrigin = inputCamera.ScreenToWorldPoint(Input.mousePosition);
-				RaycastHit2D[] hits = Physics2D.RaycastAll(rayOrigin, Vector2.zero);
+					inputCamera = Camera.main;
+				if (inputCamera == null)
+					return;
+
+				Vector2 rayOrigin = inputCamera.ScreenToWorldPoint(Input.mousePosition);
+				ContactFilter2D filter = new() { useTriggers = Physics2D.queriesHitTriggers };
+				filter.SetLayerMask(Physics2D.DefaultRaycastLayers);
+				_mouseHits.Clear();
+				Physics2D.Raycast(rayOrigin, Vector2.zero, filter, _mouseHits, float.PositiveInfinity);
 
 				// Get clicked geometries.
-				List<GameObject> clickedLines = GetClickedLines(hits);
-				List<GameObject> clickedVertices = GetClickedVertices(hits);
+				List<GameObject> clickedLines = GetClickedLines(_mouseHits);
+				List<GameObject> clickedVertices = GetClickedVertices(_mouseHits);
 
 				// Fire events if applicable.
 				if (clickedLines.Any() || clickedVertices.Any())
@@ -302,10 +327,38 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		{
 			DestroyAndClearGeometryObjects();
 
-			CreateLines(VerticesInWorldSpace().ToList());
+			List<Vector3> vertices = VerticesInWorldSpace().ToList();
+			CreateLines(vertices);
 
-			foreach (Vector3 vertex in VerticesInWorldSpace())
+			foreach (Vector3 vertex in vertices)
 				CreateVertices(vertex);
+		}
+
+		/// <summary>Refreshes through editor Undo callbacks without a runtime dependency on UnityEditor.</summary>
+		internal void RefreshInEditor(Action<UnityEngine.Object> destroy, Action<UnityEngine.Object> registerCreated)
+		{
+			_destroyInEditor = destroy;
+			_registerCreatedInEditor = registerCreated;
+			try
+			{
+				Refresh();
+			}
+			finally
+			{
+				_destroyInEditor = null;
+				_registerCreatedInEditor = null;
+			}
+		}
+
+		/// <summary>Uses Undo when requested, otherwise releases an owned object in the current mode.</summary>
+		private void DestroyGeometryObject(UnityEngine.Object resource)
+		{
+			if (resource == null)
+				return;
+			if (_destroyInEditor != null)
+				_destroyInEditor(resource);
+			else
+				GeometryResources.DestroyOwned(resource);
 		}
 
 		/// <summary>
@@ -314,12 +367,19 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		protected virtual void DestroyAndClearGeometryObjects()
 		{
 			foreach (GameObject lineObject in LineObjects)
-				Destroy(lineObject);
+				DestroyGeometryObject(lineObject);
 			LineObjects.Clear();
 
 			foreach (GameObject vertexObject in VertexObjects)
-				Destroy(vertexObject);
+				DestroyGeometryObject(vertexObject);
 			VertexObjects.Clear();
+
+			foreach (Mesh mesh in _ownedMeshes)
+				DestroyGeometryObject(mesh);
+			_ownedMeshes.Clear();
+			foreach (Material material in _ownedMaterials)
+				DestroyGeometryObject(material);
+			_ownedMaterials.Clear();
 		}
 
 		/// <summary>
@@ -361,7 +421,7 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		/// <summary>
 		/// Returns the GameObjects of all clicked lines that belong to this renderer.
 		/// </summary>
-		private List<GameObject> GetClickedLines(RaycastHit2D[] hits)
+		private List<GameObject> GetClickedLines(List<RaycastHit2D> hits)
 		{
 			List<GameObject> clickedLines = new();
 			foreach (RaycastHit2D hit in hits)
@@ -392,7 +452,7 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 		/// <summary>
 		/// Returns the GameObjects of all clicked vertices that belong to this renderer.
 		/// </summary>
-		private List<GameObject> GetClickedVertices(RaycastHit2D[] hits)
+		private List<GameObject> GetClickedVertices(List<RaycastHit2D> hits)
 		{
 			List<GameObject> clickedVertices = new();
 			foreach (RaycastHit2D hit in hits)
@@ -437,6 +497,16 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 			return new Material(Shader.Find(DefaultShaderName));
 		}
 
+		/// <summary>Create a private material instance without modifying the supplied asset.</summary>
+		private Material CreateOwnedMaterial(Material? source, Color color)
+		{
+			Material material = source == null ? CreateDefaultMaterial() : new Material(source);
+			material.color = color;
+			_ownedMaterials.Add(material);
+			_registerCreatedInEditor?.Invoke(material);
+			return material;
+		}
+
 		/// <summary>
 		/// Return a name for a line <see cref="GameObject"/>.
 		/// </summary>
@@ -460,15 +530,12 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 
 			// Add MeshRenderer and setup its material.
 			MeshRenderer meshRenderer = lineObject.AddComponent<MeshRenderer>();
-			if (RenderLineMaterial == null)
-				meshRenderer.material = CreateDefaultMaterial();
-			else
-				meshRenderer.material = RenderLineMaterial;
-			meshRenderer.material.color = RenderLineMaterialColor;
+			meshRenderer.sharedMaterial = CreateOwnedMaterial(RenderLineMaterial, RenderLineMaterialColor);
 
 			MeshFilter meshFilter = lineObject.AddComponent<MeshFilter>();
 
 			Mesh mesh = new();
+			_ownedMeshes.Add(mesh);
 			Vector3[] vertices = new Vector3[4];
 			int[] triangles = new int[6];
 
@@ -502,6 +569,8 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 			// If applicable, add a collider to the line.
 			if (CreateLineColliders)
 				AddLineCollider(lineObject.transform, start, end);
+			_registerCreatedInEditor?.Invoke(mesh);
+			_registerCreatedInEditor?.Invoke(lineObject);
 		}
 
 		/// <summary>
@@ -590,18 +659,18 @@ namespace Elephant.UnityLibrary.GeoSystems.Renderers
 
 			// Add MeshRenderer and setup its material.
 			MeshRenderer meshRenderer = vertexObject.AddComponent<MeshRenderer>();
-			if (RenderVertexMaterial == null)
-				meshRenderer.material = CreateDefaultMaterial();
-			else
-				meshRenderer.material = RenderVertexMaterial;
-			meshRenderer.material.color = RenderVertexMaterialColor;
+			meshRenderer.sharedMaterial = CreateOwnedMaterial(RenderVertexMaterial, RenderVertexMaterialColor);
 
 
 			MeshFilter meshFilter = vertexObject.AddComponent<MeshFilter>();
-			meshFilter.mesh = CreateVertexMesh(LineThickness / 2f); // Circle radius must be half the line thickness.
+			Mesh mesh = CreateVertexMesh(LineThickness / 2f); // Circle radius must be half the line thickness.
+			_ownedMeshes.Add(mesh);
+			meshFilter.sharedMesh = mesh;
 
 			if (CreateVertexColliders)
 				CreateVertexCollider(vertexObject);
+			_registerCreatedInEditor?.Invoke(mesh);
+			_registerCreatedInEditor?.Invoke(vertexObject);
 		}
 
 		/// <summary>

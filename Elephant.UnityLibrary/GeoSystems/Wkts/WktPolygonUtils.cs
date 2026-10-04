@@ -129,16 +129,18 @@ namespace Elephant.UnityLibrary.GeoSystems.Wkts
 
 			// Converts the normalized degrees to radians.
 			float radians = degrees * Mathf.Deg2Rad;
+			float cos = Mathf.Cos(radians);
+			float sin = Mathf.Sin(radians);
 
 			// Initializes a new list to store the rotated geometry.
-			List<List<List<Vector2>>> rotatedGeometry = new();
+			List<List<List<Vector2>>> rotatedGeometry = new(originalGeometry.Count);
 
 			foreach (List<List<Vector2>> polygon in originalGeometry)
 			{
-				List<List<Vector2>> rotatedPolygon = new();
+				List<List<Vector2>> rotatedPolygon = new(polygon.Count);
 				foreach (List<Vector2> ring in polygon)
 				{
-					List<Vector2> rotatedRing = new();
+					List<Vector2> rotatedRing = new(ring.Count);
 					foreach (Vector2 point in ring)
 					{
 						// Translate point to origin.
@@ -146,8 +148,8 @@ namespace Elephant.UnityLibrary.GeoSystems.Wkts
 
 						// Rotate point.
 						Vector2 rotatedPoint = new(
-							(translatedPoint.x * Mathf.Cos(radians)) - (translatedPoint.y * Mathf.Sin(radians)),
-							(translatedPoint.x * Mathf.Sin(radians)) + (translatedPoint.y * Mathf.Cos(radians)));
+							(translatedPoint.x * cos) - (translatedPoint.y * sin),
+							(translatedPoint.x * sin) + (translatedPoint.y * cos));
 
 						// Translate point back.
 						rotatedPoint = new Vector2(rotatedPoint.x + origin.x, rotatedPoint.y + origin.y);
@@ -223,37 +225,24 @@ namespace Elephant.UnityLibrary.GeoSystems.Wkts
 		/// of the ring (positive for counter-clockwise, negative for clockwise).
 		/// Returns 0f if the ring is empty.</returns>
 		/// <remarks>
-		/// WARNING: accuracy may be off by about 10 square km when performing tests. Use this only for rough estimates.
+		/// Uses double-precision intermediate calculations relative to the first point.
 		/// Shoelace formula: https://en.wikipedia.org/wiki/Shoelace_formula
 		/// </remarks>
 		public static float CalculateRingArea(List<Vector2> ring)
 		{
-			float area = 0f;
+			if (ring.Count < 3)
+				return 0f;
+
+			Vector2 origin = ring[0];
+			double area = 0;
 			for (int i = 0; i < ring.Count; i++)
 			{
-				// This line calculates the index of the next vertex in the ring, wrapping around to 0 when i reaches the last index.
-				// The modulus operator (%) ensures that when iterating through the ring vertices, the calculation loops back to the
-				// starting vertex after reaching the end, thereby closing the loop of the polygon.
-				int j = (i + 1) % ring.Count;
-
-				// This line contributes to calculating the area of a polygonal ring using the shoelace formula(also known as Gauss's area formula).
-				// The formula sums over the edges of the polygon, multiplying the x-coordinate of the current vertex by the y-coordinate of the next vertex,
-				// and subtracting the product of the y-coordinate of the current vertex by the x-coordinate of the next vertex.
-				//
-				// Explanation of the components:
-				// - ring[i].x * ring[j].y: Multiplies the x-coordinate of the current vertex (i) by the y-coordinate of the next vertex (j).
-				// - ring[j].x * ring[i].y: Multiplies the x-coordinate of the next vertex (j) by the y-coordinate of the current vertex (i).
-				// - The difference between these two products is then added to the 'area' accumulator.
-				//
-				// This approach effectively calculates the signed area of the polygon. The sign of the result (positive or negative)
-				// indicates the winding direction of the vertices:
-				// - A positive area implies that the vertices are ordered counter-clockwise.
-				// - A negative area implies that the vertices are ordered clockwise.
-				//
-				// The final area is divided by 2.0f at the end of the loop to complete the calculation as per the shoelace formula.
-				area += (ring[i].x * ring[j].y) - (ring[j].x * ring[i].y);
+				Vector2 first = ring[i];
+				Vector2 second = ring[(i + 1) % ring.Count];
+				area += ((double)first.x - origin.x) * ((double)second.y - origin.y)
+					- ((double)second.x - origin.x) * ((double)first.y - origin.y);
 			}
-			return area / 2.0f; // Direct calculation, sign indicates orientation.
+			return (float)(area * 0.5);
 		}
 
 		/// <summary>
@@ -269,7 +258,7 @@ namespace Elephant.UnityLibrary.GeoSystems.Wkts
 		/// For each polygon (the first list), the first item in the second list is the exterior ring of the polygon, which defines the outer boundary.
 		/// Any subsequent items in the second list are interior rings(holes) within that polygon.
 		///
-		/// WARNING: accuracy may be off by about 10 square km when performing tests and does not correctly calculate holes. Use this only for rough estimates.
+		/// Ring winding does not affect surface area. Coordinates and results retain float precision.
 		/// </remarks>
 		public static float CalculateSurfaceArea(List<List<List<Vector2>>> multipolygon)
 		{
@@ -292,7 +281,7 @@ namespace Elephant.UnityLibrary.GeoSystems.Wkts
 					// If this is the first ring (i == 0), it's the exterior ring. Add its area to the polygon's total area.
 					if (i == 0)
 					{
-						polygonArea += ringArea;
+						polygonArea += Math.Abs(ringArea);
 					}
 					else
 					{

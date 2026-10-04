@@ -1,7 +1,6 @@
 ﻿#nullable enable
 
 using System.Collections.Generic;
-using System.Linq;
 using Elephant.UnityLibrary.SpatialAlgorithms.Interfaces;
 using UnityEngine;
 
@@ -15,18 +14,21 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 		/// <summary>
 		/// Size of each cell in this grid.
 		/// </summary>
-		private float _cellSize;
+		private readonly float _cellSize;
 
 		/// <summary>
 		/// Dictionary mapping grid positions to lists of <see cref="ISpatialObject2d"/>s within those positions.
 		/// </summary>
-		private Dictionary<Vector2Int, List<ISpatialObject2d>> _grid;
+		private readonly Dictionary<Vector2Int, List<ISpatialObject2d>> _grid;
 
 		/// <summary>
 		/// Constructor.
 		/// </summary>
 		public SpatialHash2D(float cellSize)
 		{
+			if (cellSize <= 0f || float.IsNaN(cellSize) || float.IsInfinity(cellSize))
+				throw new System.ArgumentOutOfRangeException(nameof(cellSize), "Cell size must be positive and finite.");
+
 			_cellSize = cellSize;
 			_grid = new Dictionary<Vector2Int, List<ISpatialObject2d>>();
 		}
@@ -48,18 +50,17 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 						_grid[cellPos] = cellObjects;
 					}
 
-					cellObjects.Add(obj);
-					obj.GridPos = cellPos;
+					if (!cellObjects.Contains(obj))
+						cellObjects.Add(obj);
 				}
 			}
+
+			obj.GridPos = WorldToGrid(obj.Position);
 		}
 
 		/// <inheritdoc/>
 		public ISpatialObject2d? FindClosestNeighbor(ISpatialObject2d current, List<ISpatialObject2d>? excludeObjects = null)
 		{
-			if (excludeObjects == null)
-				excludeObjects = new();
-
 			float closestDistance = float.MaxValue;
 			ISpatialObject2d? closestNeighbor = null;
 
@@ -71,11 +72,11 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 				for (int y = minCell.y - 1; y <= maxCell.y + 1; y++)
 				{
 					Vector2Int cellPos = new Vector2Int(x, y);
-					if (_grid.ContainsKey(cellPos))
+					if (_grid.TryGetValue(cellPos, out List<ISpatialObject2d> cellObjects))
 					{
-						foreach (ISpatialObject2d obj in _grid[cellPos])
+						foreach (ISpatialObject2d obj in cellObjects)
 						{
-							if (excludeObjects.Contains(obj) || obj == current) continue;
+							if (obj == current || (excludeObjects?.Contains(obj) ?? false)) continue;
 
 							float distance = (obj.Position - current.Position).sqrMagnitude;
 							if (distance < closestDistance)
@@ -95,17 +96,24 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 		public List<ISpatialObject2d> FindObjectsInNeighbors(Vector2Int targetCell, bool includeTargetCell = false)
 		{
 			List<ISpatialObject2d> foundObjects = new();
+			HashSet<ISpatialObject2d> seenObjects = new();
 
 			for (int x = targetCell.x - 1; x <= targetCell.x + 1; x++)
 			{
 				for (int y = targetCell.y - 1; y <= targetCell.y + 1; y++)
 				{
 					Vector2Int cellPos = new Vector2Int(x, y);
-					if (_grid.ContainsKey(cellPos))
+					if (_grid.TryGetValue(cellPos, out List<ISpatialObject2d> cellObjects))
 					{
 						// Include objects from the current cell if specified.
 						if (includeTargetCell || cellPos != targetCell)
-							foundObjects.AddRange(_grid[cellPos]);
+						{
+							foreach (ISpatialObject2d obj in cellObjects)
+							{
+								if (seenObjects.Add(obj))
+									foundObjects.Add(obj);
+							}
+						}
 					}
 				}
 			}
@@ -133,14 +141,14 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 				for (int y = minCell.y - 1; y <= maxCell.y + 1; y++)
 				{
 					Vector2Int cellPos = new Vector2Int(x, y);
-					if (_grid.ContainsKey(cellPos))
+					if (_grid.TryGetValue(cellPos, out List<ISpatialObject2d> cellObjects))
 					{
-						foreach (ISpatialObject2d obj in _grid[cellPos])
+						foreach (ISpatialObject2d obj in cellObjects)
 						{
-							if (excludeObjects.Contains(obj) || obj == current) continue;
+							if (obj == current || (excludeObjects?.Contains(obj) ?? false)) continue;
 
 							// Check if line between current and this object overlaps with other objects.
-							if (!LineOverlapsObjects(current.Position, obj.Position, lineThickness, excludeObjects))
+							if (!LineOverlapsObjectsCore(current.Position, obj.Position, lineThickness, excludeObjects, current, obj))
 							{
 								float distance = (obj.Position - current.Position).sqrMagnitude;
 								if (distance < closestDistance)
@@ -191,6 +199,8 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 			// Vector that points from lineStart to lineEnd.
 			Vector2 lineVector = lineEnd - lineStart;
 			Vector2 pointToLineStart = point - lineStart;
+			if (lineVector.sqrMagnitude == 0f)
+				return pointToLineStart.sqrMagnitude;
 
 			// t represents a parameter that indicates the position along the line segment defined by lineStart and lineEnd.
 			float t = Vector2.Dot(pointToLineStart, lineVector) / lineVector.sqrMagnitude;
@@ -207,9 +217,14 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 		/// <inheritdoc/>
 		public bool LineOverlapsObjects(Vector2 start, Vector2 end, float thickness, List<ISpatialObject2d>? excludeObjects = null)
 		{
-			if (excludeObjects == null)
-				excludeObjects = new();
+			return LineOverlapsObjectsCore(start, end, thickness, excludeObjects, null, null);
+		}
 
+		/// <summary>
+		/// Checks overlaps while optionally excluding the objects at the connection endpoints.
+		/// </summary>
+		private bool LineOverlapsObjectsCore(Vector2 start, Vector2 end, float thickness, List<ISpatialObject2d>? excludeObjects, ISpatialObject2d? startObject, ISpatialObject2d? endObject)
+		{
 			Vector2Int minCell = WorldToGrid(Vector2.Min(start, end) - Vector2.one * thickness);
 			Vector2Int maxCell = WorldToGrid(Vector2.Max(start, end) + Vector2.one * thickness);
 
@@ -219,12 +234,12 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 				for (int y = minCell.y; y <= maxCell.y; y++)
 				{
 					Vector2Int cellPos = new Vector2Int(x, y);
-					if (_grid.ContainsKey(cellPos))
+					if (_grid.TryGetValue(cellPos, out List<ISpatialObject2d> cellObjects))
 					{
-						foreach (ISpatialObject2d obj in _grid[cellPos])
+						foreach (ISpatialObject2d obj in cellObjects)
 						{
 							// Skip excluded objects.
-							if (excludeObjects.Contains(obj)) continue;
+							if (obj == startObject || obj == endObject || (excludeObjects?.Contains(obj) ?? false)) continue;
 
 							// Check if object overlaps the line (as a capsule).
 							if (IsCapsuleOverlappingCircle(start, end, thickness, obj.Position, obj.Radius))
@@ -252,9 +267,9 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 				for (int y = minCell.y; y <= maxCell.y; y++)
 				{
 					Vector2Int cellPos = new(x, y);
-					if (_grid.ContainsKey(cellPos))
+					if (_grid.TryGetValue(cellPos, out List<ISpatialObject2d> cellObjects))
 					{
-						foreach (ISpatialObject2d obj in _grid[cellPos])
+						foreach (ISpatialObject2d obj in cellObjects)
 						{
 							// Check for overlap.
 							float combinedRadius = radius + obj.Radius;
@@ -275,19 +290,15 @@ namespace Elephant.UnityLibrary.SpatialAlgorithms
 		/// <inheritdoc/>
 		public void RemoveObject(ISpatialObject2d obj)
 		{
-			// Convert to a list to avoid modifying the collection during iteration.
-			foreach (var kvp in _grid.ToList())
+			List<Vector2Int> emptyCells = new();
+			foreach (var kvp in _grid)
 			{
-				if (kvp.Value.Remove(obj))
-				{
-					// If the list is empty after removal, remove the cell from the grid.
-					if (kvp.Value.Count == 0)
-						_grid.Remove(kvp.Key);
-
-					// Early return after successfully removing the object.
-					return;
-				}
+				if (kvp.Value.Remove(obj) && kvp.Value.Count == 0)
+					emptyCells.Add(kvp.Key);
 			}
+
+			foreach (Vector2Int cell in emptyCells)
+				_grid.Remove(cell);
 		}
 
 		/// <inheritdoc/>

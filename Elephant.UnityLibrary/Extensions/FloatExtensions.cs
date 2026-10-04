@@ -29,7 +29,7 @@ namespace Elephant.UnityLibrary.Extensions
 		/// <returns><c>true</c> if the absolute difference between the values is greater than the tolerance; otherwise, false.</returns>
 		public static bool AreRoughlyUnequal(this float value, float other, float tolerance = MathConstants.SafeGameTolerance)
 		{
-			return Mathf.Abs(value - other) >= tolerance;
+			return !value.AreRoughlyEqual(other, tolerance);
 		}
 
 		/// <summary>

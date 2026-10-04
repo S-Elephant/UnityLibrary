@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using UnityEngine;
@@ -104,65 +103,53 @@ namespace Elephant.UnityLibrary.Maths
 		/// <param name="y">The parsed y value or <see cref="float.MinValue"/> if something went wrong.</param>
 		/// <returns>true if success.</returns>
 		/// <remarks><para>The optional decimal separator must be a dot.</para>
-		/// <para>The x and y values must be separated by either a single blank space or a comma.</para>
+		/// <para>The x and y values must be separated by whitespace or a comma.</para>
 		/// <para>Negative values will result in a 0f value. Rd coordinates can never be smaller than 0.</para></remarks>
 		public static bool TryParseFromPointString(string pointString, out float x, out float y)
 		{
-			try
-			{
-				// Remove the prefix and suffix.
-				string contents = pointString.Split(new[] { "POINT(", ")" }, StringSplitOptions.None)[1];
-
-				// Split the coordinates.
-				string[] split = contents.Split(' ', ',');
-
-				// TryParse() the string values (that are dot separated) into floats.
-				float.TryParse(split[0], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out x);
-				float.TryParse(split[1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out y);
-
-				// Report success.
-				return true;
-			}
-			catch
-			{
-				x = y = float.MinValue;
+			x = y = float.MinValue;
+			if (string.IsNullOrWhiteSpace(pointString))
 				return false;
-			}
+
+			string text = pointString.Trim();
+			if (!text.StartsWith("POINT", System.StringComparison.OrdinalIgnoreCase))
+				return false;
+			string contents = text.Substring(5).Trim();
+			if (contents.Length < 2 || contents[0] != '(' || contents[contents.Length - 1] != ')')
+				return false;
+
+			string[] coordinates = contents.Substring(1, contents.Length - 2)
+				.Split(new[] { ' ', '\t', '\r', '\n', ',' }, System.StringSplitOptions.RemoveEmptyEntries);
+			if (coordinates.Length != 2 ||
+				!float.TryParse(coordinates[0], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedX) ||
+				!float.TryParse(coordinates[1], NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedY) ||
+				float.IsNaN(parsedX) || float.IsInfinity(parsedX) || float.IsNaN(parsedY) || float.IsInfinity(parsedY))
+				return false;
+
+			x = System.Math.Max(0f, parsedX);
+			y = System.Math.Max(0f, parsedY);
+			return true;
 		}
 
 		/// <summary>
-		/// Used by <see cref="ConvertStringToPolygonRd(string)"/> for splitting coordinates.
+		/// Converts a single RD polygon ring into a list of floats (rd-x and rd-y).
+		/// Negative coordinates are clamped to zero.
 		/// </summary>
-		private static readonly string[] CoordinateSeparators = { ", " };
-
-		/// <summary>
-		/// Converts a RD polygon string into a list of floats (rd-x and rd-y).
-		/// </summary>
-		/// <param name="polygonString">Example value: POLYGON ((12.194 500500.123, 121.888 488444.423, 2000.101 450400.400))"</param>
+		/// <param name="polygonString">Example value: POLYGON ((12.194 500500.123, 121.888 488444.423, 2000.101 450400.400))</param>
+		/// <exception cref="System.ArgumentNullException">Thrown when the input is null or blank.</exception>
+		/// <exception cref="System.ArgumentException">Thrown when the input does not contain one valid polygon ring.</exception>
 		public static List<(float X, float Y)> ConvertStringToPolygonRd(string polygonString)
 		{
 			if (string.IsNullOrWhiteSpace(polygonString))
-				throw new ArgumentNullException(nameof(polygonString));
+				throw new System.ArgumentNullException(nameof(polygonString));
 
-			int polygonStringLength = polygonString.Length;
-			if (polygonStringLength < 15)
-				throw new ArgumentException($"{nameof(polygonString)} is too short.");
+			List<List<List<Vector2>>> polygons = GeoSystems.Wkts.WktPolygonParser.ParseWkt(polygonString);
+			if (polygons.Count != 1 || polygons[0].Count != 1 || polygons[0][0].Count < 3)
+				throw new System.ArgumentException("Expected one valid polygon ring.", nameof(polygonString));
 
-			// Remove suffix and prefix.
-			string data = polygonString.Remove(polygonStringLength - 2).Remove(0, 10);
-
-			// Split into coordinate pairs.
-			string[] coordinatePairs = data.Split(CoordinateSeparators, StringSplitOptions.None);
-
-			List<(float, float)> result = new();
-			foreach (string coordinatePair in coordinatePairs)
-			{
-				string[] splitCoordinatePair = coordinatePair.Split(' ');
-				float.TryParse(splitCoordinatePair[0], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float rdX);
-				float.TryParse(splitCoordinatePair[1], NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out float rdY);
-				result.Add((rdX, rdY));
-			}
-
+			List<(float, float)> result = new(polygons[0][0].Count);
+			foreach (Vector2 coordinate in polygons[0][0])
+				result.Add((System.Math.Max(0f, coordinate.x), System.Math.Max(0f, coordinate.y)));
 			return result;
 		}
 
@@ -226,8 +213,8 @@ namespace Elephant.UnityLibrary.Maths
 			{
 				for (int q = 0; q < 5; q++)
 				{
-					latitudeCalculation += rpq[p, q] * Math.Pow(dLatitude, p) * Math.Pow(dLongitude, q);
-					longitudeCalculation += spq[p, q] * Math.Pow(dLatitude, p) * Math.Pow(dLongitude, q);
+					latitudeCalculation += rpq[p, q] * System.Math.Pow(dLatitude, p) * System.Math.Pow(dLongitude, q);
+					longitudeCalculation += spq[p, q] * System.Math.Pow(dLatitude, p) * System.Math.Pow(dLongitude, q);
 				}
 			}
 
@@ -276,8 +263,8 @@ namespace Elephant.UnityLibrary.Maths
 			{
 				for (int q = 0; q < 5; q++)
 				{
-					latitudeCalculation += rpq[p, q] * Math.Pow(dLatitude, p) * Math.Pow(dLongitude, q);
-					longitudeCalculation += spq[p, q] * Math.Pow(dLatitude, p) * Math.Pow(dLongitude, q);
+					latitudeCalculation += rpq[p, q] * System.Math.Pow(dLatitude, p) * System.Math.Pow(dLongitude, q);
+					longitudeCalculation += spq[p, q] * System.Math.Pow(dLatitude, p) * System.Math.Pow(dLongitude, q);
 				}
 			}
 
@@ -294,37 +281,37 @@ namespace Elephant.UnityLibrary.Maths
 		/// <param name="y">RD y coordinate.</param>
 		public static (double Latitude, double Longitude) ConvertToLatitudeLongitude(double x, double y)
 		{
-			double deltaX = (x - AmersfoortRdCoordinateX) * Math.Pow(10, -5);
-			double deltaY = (y - AmersfoortRdCoordinateY) * Math.Pow(10, -5);
+			double deltaX = (x - AmersfoortRdCoordinateX) * System.Math.Pow(10, -5);
+			double deltaY = (y - AmersfoortRdCoordinateY) * System.Math.Pow(10, -5);
 
 			// All lines of latitude above the Equator are indicated with the letter 'N'.
 			double sumN =
 				3235.65389d * deltaY +
-				-32.58297d * Math.Pow(deltaX, 2) +
-				-0.2475d * Math.Pow(deltaY, 2) +
-				-0.84978d * Math.Pow(deltaX, 2) * deltaY +
-				-0.0655d * Math.Pow(deltaY, 3) +
-				-0.01709d * Math.Pow(deltaX, 2) * Math.Pow(deltaY, 2) +
+				-32.58297d * System.Math.Pow(deltaX, 2) +
+				-0.2475d * System.Math.Pow(deltaY, 2) +
+				-0.84978d * System.Math.Pow(deltaX, 2) * deltaY +
+				-0.0655d * System.Math.Pow(deltaY, 3) +
+				-0.01709d * System.Math.Pow(deltaX, 2) * System.Math.Pow(deltaY, 2) +
 				-0.00738d * deltaX +
-				0.0053d * Math.Pow(deltaX, 4) +
-				-0.00039d * Math.Pow(deltaX, 2) * Math.Pow(deltaY, 3) +
-				0.00033d * Math.Pow(deltaX, 4) * deltaY +
+				0.0053d * System.Math.Pow(deltaX, 4) +
+				-0.00039d * System.Math.Pow(deltaX, 2) * System.Math.Pow(deltaY, 3) +
+				0.00033d * System.Math.Pow(deltaX, 4) * deltaY +
 				-0.00012d * deltaX * deltaY;
 
 			// All lines of longitude east of the Prime Meridian are indicated with the letter 'E' to denote east of the Prime Meridian.
 			double sumE =
 				5260.52916d * deltaX +
 				105.94684d * deltaX * deltaY +
-				2.45656d * deltaX * Math.Pow(deltaY, 2) +
-				-0.81885d * Math.Pow(deltaX, 3) +
-				0.05594d * deltaX * Math.Pow(deltaY, 3) +
-				-0.05607d * Math.Pow(deltaX, 3) * deltaY +
+				2.45656d * deltaX * System.Math.Pow(deltaY, 2) +
+				-0.81885d * System.Math.Pow(deltaX, 3) +
+				0.05594d * deltaX * System.Math.Pow(deltaY, 3) +
+				-0.05607d * System.Math.Pow(deltaX, 3) * deltaY +
 				0.01199d * deltaY +
-				-0.00256d * Math.Pow(deltaX, 3) * Math.Pow(deltaY, 2) +
-				0.00128d * deltaX * Math.Pow(deltaY, 4) +
-				0.00022d * Math.Pow(deltaY, 2) +
-				-0.00022d * Math.Pow(deltaX, 2) +
-				0.00026d * Math.Pow(deltaX, 5);
+				-0.00256d * System.Math.Pow(deltaX, 3) * System.Math.Pow(deltaY, 2) +
+				0.00128d * deltaX * System.Math.Pow(deltaY, 4) +
+				0.00022d * System.Math.Pow(deltaY, 2) +
+				-0.00022d * System.Math.Pow(deltaX, 2) +
+				0.00026d * System.Math.Pow(deltaX, 5);
 
 			double latitude = AmersfoortWgs84CoordinateX + (sumN / 3600d);
 			double longitude = AmersfoortWgs84CoordinateY + (sumE / 3600d);
@@ -340,37 +327,37 @@ namespace Elephant.UnityLibrary.Maths
 		/// <param name="allowInvalidCoordinate">If true, invalid coordinates will not show an error.</param>
 		public static (float Latitude, float Longitude) ConvertToLatitudeLongitude(float x, float y, bool allowInvalidCoordinate = false)
 		{
-			double deltaX = (x - AmersfoortRdCoordinateX) * Math.Pow(10, -5);
-			double deltaY = (y - AmersfoortRdCoordinateY) * Math.Pow(10, -5);
+			double deltaX = (x - AmersfoortRdCoordinateX) * System.Math.Pow(10, -5);
+			double deltaY = (y - AmersfoortRdCoordinateY) * System.Math.Pow(10, -5);
 
 			// All lines of latitude above the Equator are indicated with the letter 'N'.
 			double sumN =
 				3235.65389d * deltaY +
-				-32.58297d * Math.Pow(deltaX, 2) +
-				-0.2475d * Math.Pow(deltaY, 2) +
-				-0.84978d * Math.Pow(deltaX, 2) * deltaY +
-				-0.0655d * Math.Pow(deltaY, 3) +
-				-0.01709d * Math.Pow(deltaX, 2) * Math.Pow(deltaY, 2) +
+				-32.58297d * System.Math.Pow(deltaX, 2) +
+				-0.2475d * System.Math.Pow(deltaY, 2) +
+				-0.84978d * System.Math.Pow(deltaX, 2) * deltaY +
+				-0.0655d * System.Math.Pow(deltaY, 3) +
+				-0.01709d * System.Math.Pow(deltaX, 2) * System.Math.Pow(deltaY, 2) +
 				-0.00738d * deltaX +
-				0.0053d * Math.Pow(deltaX, 4) +
-				-0.00039d * Math.Pow(deltaX, 2) * Math.Pow(deltaY, 3) +
-				0.00033d * Math.Pow(deltaX, 4) * deltaY +
+				0.0053d * System.Math.Pow(deltaX, 4) +
+				-0.00039d * System.Math.Pow(deltaX, 2) * System.Math.Pow(deltaY, 3) +
+				0.00033d * System.Math.Pow(deltaX, 4) * deltaY +
 				-0.00012d * deltaX * deltaY;
 
 			// All lines of longitude east of the Prime Meridian are indicated with the letter 'E' to denote east of the Prime Meridian.
 			double sumE =
 				5260.52916d * deltaX +
 				105.94684d * deltaX * deltaY +
-				2.45656d * deltaX * Math.Pow(deltaY, 2) +
-				-0.81885d * Math.Pow(deltaX, 3) +
-				0.05594d * deltaX * Math.Pow(deltaY, 3) +
-				-0.05607d * Math.Pow(deltaX, 3) * deltaY +
+				2.45656d * deltaX * System.Math.Pow(deltaY, 2) +
+				-0.81885d * System.Math.Pow(deltaX, 3) +
+				0.05594d * deltaX * System.Math.Pow(deltaY, 3) +
+				-0.05607d * System.Math.Pow(deltaX, 3) * deltaY +
 				0.01199d * deltaY +
-				-0.00256d * Math.Pow(deltaX, 3) * Math.Pow(deltaY, 2) +
-				0.00128d * deltaX * Math.Pow(deltaY, 4) +
-				0.00022d * Math.Pow(deltaY, 2) +
-				-0.00022d * Math.Pow(deltaX, 2) +
-				0.00026d * Math.Pow(deltaX, 5);
+				-0.00256d * System.Math.Pow(deltaX, 3) * System.Math.Pow(deltaY, 2) +
+				0.00128d * deltaX * System.Math.Pow(deltaY, 4) +
+				0.00022d * System.Math.Pow(deltaY, 2) +
+				-0.00022d * System.Math.Pow(deltaX, 2) +
+				0.00026d * System.Math.Pow(deltaX, 5);
 
 			double latitude = AmersfoortWgs84CoordinateX + (sumN / 3600d);
 			double longitude = AmersfoortWgs84CoordinateY + (sumE / 3600d);

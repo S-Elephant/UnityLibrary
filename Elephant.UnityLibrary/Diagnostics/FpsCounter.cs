@@ -15,13 +15,13 @@ namespace Elephant.UnityLibrary.Diagnostics
 		/// <p>If set, it's text will be automatically updated if <see cref="IsEnabled"/> is true.</p>
 		/// </summary>
 		[Tooltip("Optional FPS display. If set, it's text will be automatically updated (assuming IsEnabled is true).")]
-		public UnityEngine.UIElements.Label? UiToolkitFpsDisplay = null;
+		public Label? UiToolkitFpsDisplay = null;
 
 		/// <summary>
-		/// Optional <see cref="UnityEngine.UIElements.Label"/> name as named in your UI document.
+		/// Optional <see cref="Label"/> name as named in your UI document.
 		/// Leave empty if you don't want to use this. Is case-sensitive.
 		/// </summary>
-		[Tooltip("Optional UnityEngine.UIElements.Label name as named in your UI document. Leave empty if you don't want to use this. Is case-sensitive.")]
+		[Tooltip("Optional Label name as named in your UI document. Leave empty if you don't want to use this. Is case-sensitive.")]
 		public string UiToolkitFpsLabelName = string.Empty;
 
 		/// <summary>
@@ -58,16 +58,17 @@ namespace Elephant.UnityLibrary.Diagnostics
 		/// </summary>
 		private void Awake()
 		{
-#if !UNITY_EDITOR
-			if (DestroyIfNotUnityEditor)
+			if (DestroyIfNotUnityEditor && !Application.isEditor)
+			{
 				Destroy(this);
-#endif
+				return;
+			}
 
 			if (UiToolkitFpsDisplay == null && UiToolkitFpsLabelName != string.Empty)
 			{
 				// Attempt to get it by name.
 				VisualElement root = GetComponent<UIDocument>().rootVisualElement;
-				UiToolkitFpsDisplay = root.Q<UnityEngine.UIElements.Label>(UiToolkitFpsLabelName);
+				UiToolkitFpsDisplay = root.Q<Label>(UiToolkitFpsLabelName);
 			}
 		}
 

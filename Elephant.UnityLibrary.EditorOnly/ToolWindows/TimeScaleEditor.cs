@@ -11,7 +11,7 @@ namespace Elephant.UnityLibrary.EditorOnly.ToolWindows
 		/// <summary>
 		/// Menu item path prefix.
 		/// </summary>
-		private const string MenuItemPrefix = SettingsEditor.MenuPrefix + "/Windows/";
+		private const string MenuItemPrefix = SettingsEditor.MenuPrefix + "Windows/";
 
 		/// <summary>
 		/// Current time scale value.

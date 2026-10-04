@@ -17,7 +17,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <param name="recipient">Recipient e-mail address.</param>
 		public virtual void OpenMail(string recipient)
 		{
-			Application.OpenURL("mailto: " + recipient);
+			Application.OpenURL("mailto:" + recipient);
 		}
 
 		/// <summary>

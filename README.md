@@ -22,29 +22,36 @@
 18. [Other](#other)
 19. [For Developers](#for-developers)
 20. [Version History](#version-history)
+21. [I/O](#io)
+22. [Upgrade Instructions](#upgrade-instructions)
 
 # About
 
-Written for Unity Editor version **2022.3.7f1 (LTS)**. Note that most, if not all, earlier versions also seem to work but it's not recommend using this library in Unity Editor versions that are really old.
+A Unity utility DLL library with runtime helpers and a separate editor tools assembly. The baseline is **Unity 2022.3.7f1 (LTS)**. The library uses C# 9 and targets `netstandard2.1` and `net48`.
 
 # Installation
 
-Copy all Folders into your project. <u>Don't</u> put it in special Unity folders like "Editor" or "Resources".
+Choose either source files or compiled DLLs; importing both creates duplicate types.
 
-If you use the DLL version instead then ensure that the DLL file is placed in the "Plugins" folder, which is a special Unity folder. If this folder does not exist then first create a new folder in your project root called "Plugins" and then add the DLL file into that folder.
+- **Source:** Copy the feature folders from `Elephant.UnityLibrary/` into a folder under `Assets/`. Put the contents of `Elephant.UnityLibrary.EditorOnly/` under an `Editor` folder, such as `Assets/Elephant/Editor/`.
+  - Include `Properties/AssemblyInfo.cs` with the runtime source for the geometry Inspector's internal Undo bridge. It supports Unity's default `Assembly-CSharp-Editor` assembly. If using custom assembly definitions, grant `InternalsVisibleTo` to your editor assembly's name instead.
+- **DLLs:** Use the build output for the target framework that matches your Unity project's API Compatibility Level. Place `Elephant.UnityLibrary.dll` under `Assets/Plugins/`. Place `Elephant.UnityLibrary.EditorOnly.dll` under `Assets/Plugins/Editor/` and ensure its Plugin Inspector settings enable only the Editor platform.
+- Use the same DLL pair for Windows, macOS, and Linux editors. Platform and editor/player behavior are selected at runtime; no `UNITY_EDITOR` or OS-specific compilation symbols are needed to build these DLLs. Keep the editor DLL enabled only for the Editor.
+- Do not copy this repository's reference assemblies (`UnityEngine.dll` and `UnityEditor.dll`), test project, or build folders into `Assets/`.
 
-The DLL "Elephant.UnityLibrary.Localizations.dll" is contains optional localization code, you don't need this DLL if you don't use my localization code.
-
+The deprecated localization assembly was removed in version 5.0.0. See the [4.x to 5.x upgrade instructions](#upgrade-instructions) before upgrading a project that uses it.
 
 # CoroutineStarter
 
-Allows you to start coroutines from non-monobehaviour code and can optionally also manage and track coroutines because Unity does not support a CancellationToken. Supports an OnCompleted event, has categories and tags. Example screenshot:
+Allows you to start coroutines from non-MonoBehaviour code and optionally manage and track them. Supports cancellation by category or tag and an optional completion callback. Example screenshot:
 
 ![CoroutineStarter screenshot](ReadmeResources/CoroutineStarter.jpg)
 
 ## Example
 
-```c#
+Place these members in a MonoBehaviour attached to a GameObject. Import `System.Collections`, `UnityEngine`, and `Elephant.UnityLibrary.Coroutines`.
+
+```csharp
 private IEnumerator WaitMe(float seconds)
 {
 	yield return new WaitForSeconds(seconds);
@@ -58,15 +65,19 @@ private void SomeOptionalCallback()
 
 private void Awake()
 {
-	CoroutineStarter.Instance.StartCoroutineManaged(WaitMe(2, SomeOptionalCallback), "Debug", "Example");
+	CoroutineStarter.Instance.StartCoroutineTracked(
+		() => WaitMe(2f), "Debug", "Example", onComplete: SomeOptionalCallback);
 }
 
-private void Start()
+private void OnDisable()
 {
-	CoroutineStarter.Instance.StopCoroutinesManaged("Debug"); // Stops all coroutines in the "Debug" main category.
-	CoroutineStarter.Instance.StopCoroutinesManaged("Debug", "Example"); // Stops all coroutines in the "Debug" main-category that also are located in the "Example" sub-category.
+	CoroutineStarter.Instance.StopTrackedCoroutines("Debug", "Example");
 }
 ```
+
+Use `StopTrackedCoroutines("Debug")` to stop all tracked coroutines in the main category. Completion callbacks run after normal completion.
+
+Reusing a coroutine name with `stopExisting: false` leaves the older coroutine running and tracks the replacement. The older coroutine's completion callback still runs, but its completion does not remove the replacement from tracking.
 
 ## Methods, properties and functions
 
@@ -77,9 +88,9 @@ public event EventHandler<CoroutineValue>? OnStopTrackingCoroutine;
 
 // Methods and properties.
 CoroutineStarter.UncategorizedValue // Used as a default value when no main- or sub-category is specified.
-CoroutineStarter.Instance // Access the CoroutineStarter its singleton instance.    
-CoroutineStarter.StopAllTrackedOnUnloadScene // If true, will stop and untrack all coroutiness when the scene is being unloaded. Defaults to false.
-CoroutineStarter.MainCategoriesToStopOnUnloadScene // All main-categories to stop and untrack when the scene is being unloaded. Defaults to none.
+CoroutineStarter.Instance // Access the CoroutineStarter singleton instance.
+CoroutineStarter.Instance.StopAllTrackedOnUnloadScene // If true, will stop and untrack all coroutines when the scene is being unloaded. Defaults to false.
+CoroutineStarter.Instance.MainCategoriesToStopOnUnloadScene // All main-categories to stop and untrack when the scene is being unloaded. Defaults to none.
 CoroutineStarter.TotalTrackedCoroutinesStarted;
 CoroutineStarter.TotalTrackedCoroutinesStopped;
 
@@ -101,9 +112,9 @@ public virtual List<string> StopTrackedCoroutines(string? mainCategory = null, s
 
 # Menus and Windows
 
-They are located under "Tools > Elephant".
+They are located under `Tools > Elephant`.
 
-![Play from start scene](ReadmeResources/Menu.jpg)
+![Play from start scene](ReadmeResources/PlayFromStartScene.jpg)
 
 ![Bulk object transformer](ReadmeResources/BulkObjectTransformer.jpg)
 
@@ -113,64 +124,34 @@ They are located under "Tools > Elephant".
 
 ## Example implementation of the non-static variant
 
-```c#
+```csharp
+using Elephant.UnityLibrary.Logging;
+using UnityEngine;
+
 public class PokemonLogger : ConsoleLogger
 {
-    public PokemonLogger()
-    {
-        // Optionally assign a tag to this logger.
-        LogTag = "Pokemon";
-
+	public PokemonLogger() : base("Pokemon")
+	{
 #if !DEBUG
-        // Example of setting a logging filter in release builds. This is optional.
-        FilterLogType = LogType.Warning;
+		FilterLogType = LogType.Warning;
 #endif
-    }
-
-    // Optionally override this method to determine when a specific logger should be allowed to log.
-    public override bool IsLogTypeAllowed(LogType logType)
-    {
-        return base.IsLogTypeAllowed(logType) && <Whatever condition you want>;
-    }
+	}
 }
 
-// Put this class onto a GameObject prefab and put that one into your special Unity's "Resources" folder.
-public class LogManager : MonoBehaviour
+public class LoggingExample : MonoBehaviour
 {
-	public static LogManager Instance = null!;
+	private readonly PokemonLogger _logger = new();
 
-	public PokemonLogger PokemonLogger { get; } = new();
-
-	/// <summary>
-	/// Runs before a scene gets loaded and will only be executed once.
-	/// </summary>
-	[RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-	public static void Initialize()
+	private void Awake()
 	{
-		PokemonLogger = new()
-	}
-
-	public override void Initialize()
-	{
-		Instance = this;
-
-		// Allows all console log types globally.
 		Debug.unityLogger.filterLogType = LogType.Log;
-
-         // Allows console logging globally.
 		Debug.unityLogger.logEnabled = true;
+		_logger.Log("A yellow mouse entered your code. Prepare for an epic battle!");
 	}
-}
-
-// Now somewhere in your code:
-private PokemonLogger _logger = null!;
-private void Awake()
-{
-	_logger = LogManager.Instance.FfseLogger;
-    // Note that double clicking this log in the Unity console should open the below line in your IDE as well.
-	_logger.Log("A yellow mouse entered your code. Prepare for an epic battle!")
 }
 ```
+
+Override `IsLogTypeAllowed(LogType logType)` to add your own logging conditions.
 
 # Extensions
 
@@ -204,10 +185,10 @@ public static IEnumerable<T> GetRandom<T>(this IEnumerable<T> source, int count)
 // Return random element.
 public static T GetRandom<T>(this IEnumerable<T> source);
 
-// Shuffle the elements. Modifies the source.
+// Shuffle a copy of the elements. Leaves the source unchanged.
 public static IEnumerable<T> Shuffle<T>(this IEnumerable<T> source);
 
-// Shuffle the elements using a seed. Modifies the source.
+// Shuffle a copy using a seed. Leaves the source unchanged.
 public static IEnumerable<T> Shuffle<T>(this IEnumerable<T> source, int seed)
 
 // Determines if the source is empty.
@@ -224,7 +205,7 @@ public static bool ContainsNone<TSource>(this IEnumerable<TSource> source, IEnum
 // Determines if the <paramref name="source"/> is empty.
 public static bool None<TSource>(this IEnumerable<TSource> source);
 
-// Determines whether any element of a sequence does not satisfy a condition. This is the same as !source.Any(..).
+// Determines whether no elements of a sequence satisfy a condition. This is the same as !source.Any(..).
 public static bool None<TSource>(this IEnumerable<TSource> source, Func<TSource, bool> predicate);
 
 // Return true if the first item of source equals itemToCompare.
@@ -280,10 +261,10 @@ public static TComponent AddComponentIfMissing<TComponent>(this GameObject gameO
 public static TComponent AddComponentIfMissingInChildrenRecursive<TComponent>(this GameObject gameObject, bool includeInactive = false);
 
 // Returns a list of all immediate child GameObjects in order.
-public static List<GameObject> ChildGameObjects(this Transform parent);
+public static List<GameObject> ChildGameObjects(this GameObject parent);
 
-/// Returns a list of all immediate child Transforms in order.
-public static List<Transform> Children(this Transform parent);
+// Returns a list of all immediate child Transforms in order.
+public static List<Transform> Children(this GameObject parent);
 
 // Sets GameObject to inactive and then destroys it.
 public static void DeactivateAndDestroy(this GameObject gameObject, float t = 0f);
@@ -318,7 +299,7 @@ public static bool HasAnyTagsInParents(this GameObject startGameObject, bool inc
 // Replaces the layer of all descendants recursively.
 public static void ReplaceAllLayersInChildren(this GameObject gameObject, int newLayerId, int layerIdToReplace = -1, int maxDepth = -1, bool includeSelf = true);
 
-// Sets its childs to static or not static, up to a maximum depth.
+// Sets its children to static or not static, up to a maximum depth.
 public static void SetChildrenStatic(this GameObject gameObject, bool makeItStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true);
 
 /// Sets its parents to static or not static, up to a maximum depth.
@@ -342,10 +323,10 @@ public static Transform FindRecursively(this Transform parent, string name);
 public static IList<T> Shuffle<T>(this IList<T> list);
 
 // Add itemToAdd only if it doesn't already exist in list. Modifies the source list. Return value is for fluent method chaining.
-public static IList<T> AddUnique<T>(this List<T> list, T itemToAdd);
+public static List<T> AddUnique<T>(this List<T> list, T itemToAdd);
 
 // Add items but only those that don't already exist in list. Modifies the source list. Return value is for fluent method chaining.
-public static IList<T> AddRangeUnique<T>(this List<T> list, IEnumerable<T> items);
+public static List<T> AddRangeUnique<T>(this List<T> list, IEnumerable<T> items);
 
 // Add the item to the source list unless it already exists in that list in which case it will remove it instead. Modifies the source list. May modify the source list. Return value is for fluent method chaining.
 public static IList<TSource> AddOrRemoveIfExists<TSource>(this IList<TSource> list, TSource item);
@@ -384,7 +365,7 @@ public static Transform ActivateAllParents(this Transform startTransform, bool a
 // Returns a list of all immediate child GameObjects in order.
 public static List<GameObject> ChildGameObjects(this Transform parent);
 
-/// Returns a list of all immediate child Transforms in order.
+// Returns a list of all immediate child Transforms in order.
 public static List<Transform> Children(this Transform parent);
 
 // Deactivates all children of a Transform by setting them inactive.
@@ -450,7 +431,7 @@ public static void RotateAroundYZ(this Transform transform, float yAngle, float 
 public static void RotateAroundZ(this Transform transform, float angle);
 
 
-// Sets its childs to static or not static, up to a maximum depth.
+// Sets its children to static or not static, up to a maximum depth.
 public static void SetChildrenStatic(this Transform startTransform, bool makeItStatic, int maxDepth = -1, bool includeSelf = true, bool includeInactive = true);
 
 /// Sets its parents to static or not static, up to a maximum depth.
@@ -540,13 +521,13 @@ public static Vector4 ToVector4(this Vector3 vector3, float w = 0f);
 public static int Wrap(this int value, int max, int min = 0);
 
 // Keeps the value between 1 and max. If it exceeds max then it'll start over at min again (keeping the overflow value).
-public static int WrapOne(this int value, int max);
+public static int RecycleOne(this int value, int max);
 
 // Keeps the value between min and max. If it exceeds max then it'll start over at min again (keeping the overflow value).
 public static int? Wrap(this int? value, int max, int min = 0);
 
 // Keeps the value between 1 and max. If it exceeds max then it'll start over at min again (keeping the overflow value).
-public static int? WrapOne(this int? value, int max);
+public static int? RecycleOne(this int? value, int max);
 ```
 
 
@@ -569,9 +550,6 @@ public class AudioService : AudioMgr2D
   
     public void SaveSettingsToDisk()
     {
-        if (!_IsInitialized)
-            return;
-
         _settingsService.Data.AudioSettings = MyAudioSettings.FromAudioConfig(ToConfig());
         _settingsService.SaveToDisk();
     }
@@ -596,7 +574,7 @@ public class AudioService : AudioMgr2D
 - Singleton
 - SingletonNonPersistent
 
-## Debugging (only works if you don't use the DLL version)
+## Debugging (Editor only)
 
 - RenderNormals (for testing normals, shadows, etc.)
   - RenderNormalsData
@@ -606,16 +584,16 @@ public class AudioService : AudioMgr2D
 
 ## Editor
 
-- AutoOpenAndFocusConsole (Only works if you use the non-DLL version).
+- AutoOpenAndFocusConsole (included in the editor tools assembly).
 
 ## Various
 
-And various others but I'm too lazy to document those right now.
+See [Other](#other) for additional utilities.
 
 
 # Geo Systems
 
-Is able to render complex (Multi)-Polygons.
+Provides geometry helpers and outline renderers for polygons and multipolygons.
 
 ![Complex polygon example](ReadmeResources/ComplexPolygonExample.jpg)
 
@@ -641,7 +619,9 @@ Is able to render complex (Multi)-Polygons.
 
 - **DynamicMeshLinesRenderer**
   - **DynamicMeshLinesRendererEditor** (editor only)
+    - Inspector refresh in Edit Mode replaces generated objects and resources immediately and supports Undo.
 - **GeometryFillRenderer**
+  - Fills simple planar polygons, including concave outlines. Holes and self-intersecting outlines are unsupported. Local vertices use the full object transform; world-space vertices are converted to mesh-local coordinates.
 - **MultiPolygonRenderer**
 
 ## Helpers
@@ -690,77 +670,24 @@ public static string Translate(string wktString, Vector2 translation);
 public static List<List<List<Vector2>>> Translate(List<List<List<Vector2>>> geometry, Vector2 translation);
 
 // Calculates the area of a polygonal ring using the Shoelace formula.
-// WARNING: This method is VERY inaccurate! A better implementation is perhaps required.
+// Uses double-precision intermediate calculations; input and output use floats.
 public static float CalculateRingArea(List<Vector2> ring);
 
 // Calculates the area of a multi-polygon using the Shoelace formula.
-// WARNING: This method is VERY inaccurate! A better implementation is perhaps required.
+// Uses double-precision intermediate calculations; input and output use floats.
 public static float CalculateSurfaceArea(List<List<List<Vector2>>> multipolygon);
-```
-
-# Localization
-
-- Use namespace **Elephant.UnityLibrary.Localizations**. Add the **LocalizationManager** to a **GameObject** in your startup scene.
-- The LocalizationManager will load the localizations before the scene even loads. Feel free to use it in your **Awake()** methods.
-- Your localization CSV files should be put in the **Resources** folder. Example: **Assets/Resources/Localizations/Localization_en.csv**
-
-## Example usage
-
-```c#
-// Set language to English. By default the languageKey must match the suffix of your CSV file.
-// The example below by default matches file: "Assets/Resources/Localizations/Localization_en.csv".
-LocalizationManager.Instance.SetLanguage("en");
-
-// Log the current language key.
-Debug.Log(LocalizationManager.Instance.CurrentLanguageKey);
-
-// Translate the "music" keyword.
-string musicText = LocalizationManager.Instance.Localize("music");
-
-// Optionally subscribe to OnLanguageChanged.
-LocalizationManager.Instance.OnLanguageChanged += RefreshLocalization;
-private void RefreshLocalization()
-{
-	// Put your localization refresh work here.
-}
-```
-
-## CSV content example
-
-Note that the CSV header row is required.
-
-```
-Key,Translation
-musicVolume,Musiklautstärke
-soundVolume,Soundlautstärke
-```
-
-## Use different directories and/or filenames
-
-You may inherit from **LocalizationManager** and override **BuildDirectoriesAndFilename()**.
-
-```c#
-protected override string BuildDirectoriesAndFilename(string languageKey)
-{
-	// return $"Localizations/Localization_{languageKey}"; // Default implementation.
-	// Your implementation here.
-	// The return value must NOT include the "Resources/" folder nor anything before that.
-	// The return value must NOT include the file extension.
-}
-
-// You may also override the default language key (defaults to "en" by default).
-protected override string DefaultLanguageKey() => "your_language_key_here";
 ```
 
 # Math
 
 ```c#
-RectGeometry.CalcMaxSquaresInRect(Rect containerRect, Rect squareSize)
+RectGeometry.CalcMaxRectsInRect(Rect containerRect, Rect rectSize)
 ```
 
 # Networks
 
 ```c#
+// Available in the DLL; the override affects only the Unity Editor and is ignored in players.
 NetworkStatus.TestOverrideInternetConnectionToUnavailable
 NetworkStatus.HasReachableInternetConnection()
 ```
@@ -792,7 +719,7 @@ StringOperations.ToTitleCaseNullable(string? stringToTitleCase)
 
 # Spatial Algorithms
 
-There are five well-known spatial 2D algorithms: Bounding Volume Hierarchies (BVH), Delaunay Triangulation, Quadtree, Spatial Hashing, and Sweep and Prune.
+Examples of spatial 2D algorithms include Bounding Volume Hierarchies (BVH), Delaunay Triangulation, Quadtree, Spatial Hashing, and Sweep and Prune.
 
 | Algorithm                             | Use Case                                          | How It Works                                                 | Benefits                                                     | Drawbacks                                                  |
 | ------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------------- |
@@ -864,7 +791,7 @@ A quickly put together example of a star map generated (it generates very fast) 
 ## A-star (A*) 2D
 
 ```c#
-private List<List<GridCell>> _grid = new(); // Your GridCell class must implement IGridCell2D and the _grid must be filled.
+private List<List<IGridCell2D>> _grid = new(); // Populate columns, then rows, with cells implementing IGridCell2D.
 private const int GridWidth = 50;
 private const int GridHeight = 50;
 private Vector2Int _playerIndex = new Vector2Int(1, 1);
@@ -880,12 +807,12 @@ private void TryToMovePlayer(Vector2Int destinationIndex)
 	}
     else
     {
-        Debug.Log($"No path from {_currentPlayIndex} to {destinationIndex} found.");
+        Debug.Log($"No path from {_playerIndex} to {destinationIndex} found.");
     }
 }
 ```
 
-# Io
+# I/O
 
 ```c#
 public static bool TryOpenFolderInOs(string? folderPath, out string? errorMessage, bool normalizeSlashes = true);
@@ -930,9 +857,9 @@ LogEnabled = true;
 
 - **Billboard**: A MonoBehaviour that always faces the assigned camera and that is unlike the `BillboardRenderer`, compatible with a `SpriteRenderer`.
 - **CooldownTimer**: Manages a cooldown timer that can be updated, reset, and checked for readiness.
-- **DeveloperNotes**: A MonoBehaviour that you can add that contains developer notes. Will self-destroy outside of Unity Editor.
+- **DeveloperNotes**: A MonoBehaviour for developer notes in the Inspector. The component destroys itself in player `Awake()`. Its `Notes` field remains in the DLL and serialized player data; this is not build-time stripping.
 - **FloatRangeValue**: A serializable float with a min, max, value and percentage.
-- **GizmosUtils**: Gizmos utillities.
+- **GizmosUtils**: Gizmos utilities.
 - **IntRangeValue**: A serializable int with a min, max, value and percentage.
 - **Mail**: An e-mail wrapper compatible with PC, Android and iOS.
 - **NumberFormatter**: Formats large numbers into a more human-readable format (or shorter format) using customizable suffixes like: 'k', 'm', 'b', and 't'.
@@ -940,7 +867,7 @@ LogEnabled = true;
 - **PrefabInstantiator**: Contains alternative ways to instantiate prefabs.
 - **PrefabReference**: A simple MonoBehaviour with a prefab reference.
 - **ScenePreloader**: Preloads scenes to reduce user loading times.
-- **SimpleDontDestroyOnLoad**: Marks the GameObject that this attached onto as persistent across scene loads.
+- **SimpleDontDestroyOnLoad**: Marks the GameObject that this is attached to as persistent across scene loads.
 - **UndoRedo**: A complete generic undo and redo manager.
 - **Utils**: Utility library.
 
@@ -948,16 +875,44 @@ LogEnabled = true;
 
 If you need updated versions of the **UnityEditor.dll** and **UnityEngine.dll** files for when editing this project directly, they can be found in the following locations:
 
-- Windows:<Unity Installation Path>\Editor\Data\Managed\
+- Windows: `<Unity Installation Path>\Editor\Data\Managed\`
   - Example: C:\Program Files\Unity\Hub\Editor\2022.3.7f1\Editor\Data\Managed\UnityEditor.dll
 
 - MacOS: /Applications/Unity/Unity.app/Contents/Managed/
+
+Build and test from the repository root with the .NET SDK installed:
+
+```text
+dotnet build Elephant.UnityLibrary.sln
+dotnet test Tests/UnityLibraryTests/UnityLibraryTests.csproj
+```
+
+The test project targets .NET 8. The reference DLLs allow compilation and managed utility tests; they do not provide a running Unity Editor. Validate scene lifecycles, coroutines, audio playback, and editor actions in a Unity project.
 
 # Version History
 
 There isn't any. I currently don't keep a version history for this project.
 
 # Upgrade instructions
+
+## Version 4.x &rarr; version 5.x
+
+Version 5 removes the deprecated `Elephant.UnityLibrary.Localizations` assembly and its public `LocalizationManager` API.
+
+Only if your project uses localization:
+
+1. Migrate to [Unity Localization](https://docs.unity3d.com/Packages/com.unity.localization@1.4/manual/index.html) (`com.unity.localization`). Create locales and String Tables, and migrate the translations from your existing CSV files. The old `Resources/Localizations/Localization_<language>.csv` files are not migrated automatically.
+2. Replace `LocalizationManager` subclasses and calls to `Instance`, `SetLanguage()`, `Localize()`, `CurrentLanguageKey`, and `OnLanguageChanged` with your new localization implementation. Remove `using Elephant.UnityLibrary.Localizations;` and any assembly definition or project references to the removed assembly.
+3. Replace `LocalizationManager` components and derived components in scenes and prefabs before removing their old scripts or DLL. Check for missing scripts after migration.
+4. Remove `Elephant.UnityLibrary.Localizations.dll` and its accompanying files, or the old localization source folder, from your Unity project. Keep the original translation data until the migration has been verified.
+
+Update both `Elephant.UnityLibrary.dll` and `Elephant.UnityLibrary.EditorOnly.dll` together to 5.0.0, and rebuild any assemblies that depend on them.
+
+Additional behavior fixes in this release:
+
+- Precompiled DLLs select editor/player behavior at runtime for `FpsCounter`, `DeveloperNotes`, and `NetworkStatus`. The Resources-folder menu selects the running editor's OS. These behaviors no longer depend on Unity compilation symbols when building the DLLs.
+- Range equality operators safely handle null operands. `FloatRangeValue` operators still compare exactly, while `Equals()` uses `Tolerance`. Its constant hash preserves hash-collection lookups for approximately equal ranges, at the cost of linear lookup time. Avoid changing range values or `Tolerance` while using them as keys.
+- `FrameThrottler` calls an overridden `RandomDelay()` on the first execution check instead of from its constructor. This lets the subclass finish initialization before the override runs. Calling `Reset()` before the first check cancels the initial random delay.
 
 ## Version 3.x &rarr; version 4.x
 

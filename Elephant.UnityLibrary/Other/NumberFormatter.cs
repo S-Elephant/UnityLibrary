@@ -39,7 +39,7 @@ namespace Elephant.UnityLibrary.Other
 		/// <returns>Value in a formatted or unformatted format.</returns>
 		public string Format(int value, int minValueRequired = 10000, int maxDecimals = 1)
 		{
-			return Format((long)value, (long)minValueRequired, maxDecimals);
+			return Format((long)value, minValueRequired, maxDecimals);
 		}
 
 		/// <summary>
@@ -57,7 +57,7 @@ namespace Elephant.UnityLibrary.Other
 			if (maxDecimals < 0)
 				maxDecimals = 0;
 
-			long absoluteScore = Math.Abs(value);
+			decimal absoluteScore = Math.Abs((decimal)value);
 			string sign = value < 0 ? "-" : "";
 
 			if (absoluteScore < minValueRequired || absoluteScore < 1000)
@@ -89,7 +89,7 @@ namespace Elephant.UnityLibrary.Other
 
 		/// <summary>
 		/// Formats the given value by dividing it by the specified divisor, applies precision rules,
-		/// clamps the result to avoid rounding up at unit boundaries, and appends the provided unit suffix.
+		/// and appends the provided unit suffix without rounding up at unit boundaries.
 		/// Truncates instead of rounding values.
 		/// </summary>
 		/// <param name="absoluteValue">Absolute value to format (e.g., 1234567).</param>
@@ -107,15 +107,10 @@ namespace Elephant.UnityLibrary.Other
 		/// specified unit suffix.
 		/// </returns>
 		/// <example>1,230,000 with a divisor of 1,000,000 and unit "m" becomes: "1.23m".</example>
-		private string FormatUnit(long absoluteValue, long divisor, string unit, int maxDecimals)
+		private string FormatUnit(decimal absoluteValue, long divisor, string unit, int maxDecimals)
 		{
 			// Convert the absolute value to the scaled unit (e.g., thousands, millions).
-			decimal value = (decimal)absoluteValue / divisor;
-
-			// Prevent values like 999.999k from rounding up to 1000k (which would be 1m).
-			// Clamp the value to 999 to ensure it never reaches the next unit.
-			if (value >= 1000)
-				value = 999;
+			decimal value = absoluteValue / divisor;
 
 			// Ensure maxDecimals is within a reasonable range (0 to 15).
 			if (maxDecimals < 0)

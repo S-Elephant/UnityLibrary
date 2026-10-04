@@ -64,7 +64,7 @@ namespace Elephant.UnityLibrary.Cameras
 			if (Input.GetKey(KeyCode.LeftShift))
 			{
 				_totalRun += Time.deltaTime;
-				p = p * _totalRun * _shiftAdd;
+				p = p * (_totalRun * _shiftAdd);
 				p.x = Mathf.Clamp(p.x, -_shiftMax, _shiftMax);
 				p.y = Mathf.Clamp(p.y, -_shiftMax, _shiftMax);
 				p.z = Mathf.Clamp(p.z, -_shiftMax, _shiftMax);

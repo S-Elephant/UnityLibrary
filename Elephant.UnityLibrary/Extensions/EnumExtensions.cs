@@ -25,8 +25,8 @@ namespace Elephant.UnityLibrary.Extensions
 			if (!Utils.IsFlaggedType<TEnum>())
 				throw new ArgumentException($"Enum type {typeof(TEnum)} must have the FlagsAttribute.");
 
-			ulong v = Convert.ToUInt64(value);
-			ulong f = Convert.ToUInt64(flags);
+			ulong v = ToBits(value);
+			ulong f = ToBits(flags);
 			return (TEnum)Enum.ToObject(typeof(TEnum), v | f);
 		}
 
@@ -59,8 +59,8 @@ namespace Elephant.UnityLibrary.Extensions
 			if (!Utils.IsFlaggedType<TEnum>())
 				throw new ArgumentException($"Enum type {typeof(TEnum)} must have the FlagsAttribute.");
 
-			ulong v = Convert.ToUInt64(value);
-			ulong f = Convert.ToUInt64(flags);
+			ulong v = ToBits(value);
+			ulong f = ToBits(flags);
 			return (TEnum)Enum.ToObject(typeof(TEnum), v & ~f);
 		}
 
@@ -78,9 +78,27 @@ namespace Elephant.UnityLibrary.Extensions
 			if (!Utils.IsFlaggedType<TEnum>())
 				throw new ArgumentException($"Enum type {typeof(TEnum)} must have the FlagsAttribute.");
 
-			ulong v = Convert.ToUInt64(value);
-			ulong f = Convert.ToUInt64(flags);
+			ulong v = ToBits(value);
+			ulong f = ToBits(flags);
 			return (TEnum)Enum.ToObject(typeof(TEnum), v ^ f);
+		}
+
+		/// <summary>
+		/// Preserves signed enum bit patterns, including negative flags.
+		/// </summary>
+		private static ulong ToBits<TEnum>(TEnum value)
+			where TEnum : struct, Enum
+		{
+			switch (Type.GetTypeCode(Enum.GetUnderlyingType(typeof(TEnum))))
+			{
+				case TypeCode.SByte:
+				case TypeCode.Int16:
+				case TypeCode.Int32:
+				case TypeCode.Int64:
+					return unchecked((ulong)Convert.ToInt64(value));
+				default:
+					return Convert.ToUInt64(value);
+			}
 		}
 
 		#endregion

@@ -11,7 +11,7 @@ namespace Elephant.UnityLibrary.EditorOnly.ToolWindows
 		/// <summary>
 		/// Menu item path prefix.
 		/// </summary>
-		private const string MenuItemPrefix = SettingsEditor.MenuPrefix + "/Windows/";
+		private const string MenuItemPrefix = SettingsEditor.MenuPrefix + "Windows/";
 
 		/// <summary>
 		/// Menu window caption.
@@ -86,6 +86,7 @@ namespace Elephant.UnityLibrary.EditorOnly.ToolWindows
 		{
 			foreach (GameObject obj in Selection.gameObjects)
 			{
+				Undo.RecordObject(obj.transform, "Bulk Object Transformation");
 				// Apply move offset.
 				obj.transform.position += _moveOffset;
 
@@ -101,6 +102,7 @@ namespace Elephant.UnityLibrary.EditorOnly.ToolWindows
 					currentScale.x * _scaleMultiplier.x,
 					currentScale.y * _scaleMultiplier.y,
 					currentScale.z * _scaleMultiplier.z);
+				PrefabUtility.RecordPrefabInstancePropertyModifications(obj.transform);
 			}
 		}
 

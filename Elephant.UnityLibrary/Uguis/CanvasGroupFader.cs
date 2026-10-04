@@ -217,8 +217,17 @@ namespace Elephant.UnityLibrary.Uguis
 		/// </summary>
 		public void FadeTo(float targetAlpha, float duration)
 		{
+			StopFade();
+			if (_canvasGroup == null)
+				return;
+
 			targetAlpha = Mathf.Clamp01(targetAlpha);
 			duration = Mathf.Max(0f, duration);
+			if (duration == 0f)
+			{
+				SetAlpha(targetAlpha);
+				return;
+			}
 
 			// If we're already at the target, just set it and return.
 			if (_canvasGroup != null && Mathf.Approximately(_canvasGroup.alpha, targetAlpha))
@@ -243,6 +252,8 @@ namespace Elephant.UnityLibrary.Uguis
 		/// Sets the interaction state of the CanvasGroup.
 		/// </summary>
 		/// <param name="enabled">Whether interaction should be enabled.</param>
+		// Keep the parameter name for callers using named arguments.
+		// ReSharper disable once ParameterHidesMember
 		public void SetInteractionState(bool enabled)
 		{
 			if (_canvasGroup != null)
@@ -347,7 +358,8 @@ namespace Elephant.UnityLibrary.Uguis
 			if (duration <= 0f || isSame)
 			{
 				_canvasGroup.alpha = actualTarget;
-				SetInteractionState(actualTarget >= 0.99f);
+				if (DisableInteractionWhileFading)
+					SetInteractionState(actualTarget >= 0.99f);
 				_currentFadeCoroutine = null;
 				yield break;
 			}
@@ -377,7 +389,8 @@ namespace Elephant.UnityLibrary.Uguis
 
 			// Ensure we hit the exact target.
 			_canvasGroup.alpha = actualTarget;
-			SetInteractionState(actualTarget >= 0.99f);
+			if (DisableInteractionWhileFading)
+				SetInteractionState(actualTarget >= 0.99f);
 
 			_currentFadeCoroutine = null;
 		}
@@ -388,6 +401,8 @@ namespace Elephant.UnityLibrary.Uguis
 		/// <param name="t">Normalized time value (0 = start, 1 = end).</param>
 		/// <param name="easeType">Easing type to apply.</param>
 		/// <returns>Eased value between 0 and 1f.</returns>
+		// Exact endpoint checks preserve the defined easing values at zero and one.
+		// ReSharper disable CompareOfFloatsByEqualityOperator
 		private float ApplyEase(float t, EaseType easeType)
 		{
 			// Ease Out Bounce helper.
@@ -522,5 +537,6 @@ namespace Elephant.UnityLibrary.Uguis
 					return t; // Fallback to linear.
 			}
 		}
+		// ReSharper restore CompareOfFloatsByEqualityOperator
 	}
 }

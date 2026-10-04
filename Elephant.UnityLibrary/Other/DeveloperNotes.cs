@@ -1,5 +1,7 @@
 ﻿using UnityEngine;
 
+// Preserve the existing public component namespace for consumers.
+// ReSharper disable once CheckNamespace
 namespace Elephant.UnityLibrary
 {
 	/// <summary>
@@ -8,19 +10,20 @@ namespace Elephant.UnityLibrary
 	/// <remarks>Is intended for editor-use only and will self-destruct in non-editor builds in the Awake().</remarks>
 	public class DeveloperNotes : MonoBehaviour
 	{
-#if UNITY_EDITOR
 		/// <summary>
-		/// Developer notes.
+		/// Developer notes. Included in the DLL and serialized player data.
 		/// </summary>
 		[TextArea] public string Notes = string.Empty;
-#else
+
 		/// <summary>
 		/// Awake.
 		/// </summary>
 		private void Awake()
 		{
-			Destroy(this);
+			if (!Application.isEditor)
+			{
+				Destroy(this);
+			}
 		}
-#endif
 	}
 }

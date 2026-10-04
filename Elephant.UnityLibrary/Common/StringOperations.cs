@@ -82,18 +82,22 @@ namespace Elephant.UnityLibrary.Common
 			int count = 0;
 			for (int i = 0; i < value.Length; i++)
 			{
-				// Skip low surrogates (they're part of a pair).
-				if (!char.IsLowSurrogate(value[i]))
-					count++;
+				// Count a valid surrogate pair once and unmatched code units individually.
+				if (char.IsHighSurrogate(value[i]) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+					i++;
+				count++;
 			}
 			return count;
 		}
 
 		/// <summary>
-		/// Encloses <paramref name="value"/> with <paramref name="encloser"/>. Will do nothing if its already encased in <paramref name="encloser"/>.
+		/// Encloses <paramref name="value"/> with <paramref name="encloser"/>. Will do nothing if it's already encased in <paramref name="encloser"/>.
 		/// </summary>
 		public static string EncloseByIfNotAlready(string value, char encloser)
 		{
+			if (value.Length == 0)
+				return new string(encloser, 2);
+
 			if (value[0] != encloser)
 			{
 				if (value.Last() != encloser)
@@ -174,7 +178,7 @@ namespace Elephant.UnityLibrary.Common
 		/// <summary>
 		/// Remove <paramref name="substringToRemove"/> from <paramref name="source"/>.
 		/// Does nothing if <paramref name="source"/> does not contain the <paramref name="substringToRemove"/>.
-		/// Is case-sensitive and removes only the first occurance.
+		/// Is case-sensitive and removes only the first occurrence.
 		/// </summary>
 		public static string RemoveSubstringFromString(string source, string substringToRemove)
 		{
@@ -186,7 +190,7 @@ namespace Elephant.UnityLibrary.Common
 		/// <summary>
 		/// Removes all <paramref name="substringsToRemove"/> from <paramref name="source"/>.
 		/// Does nothing if <paramref name="source"/> does not contain the <paramref name="substringsToRemove"/>.
-		/// Is case-sensitive and removes only the first occurance for each <paramref name="substringsToRemove"/> item.
+		/// Is case-sensitive and removes only the first occurrence for each <paramref name="substringsToRemove"/> item.
 		/// </summary>
 		public static string RemoveSubstringsFromString(string source, IEnumerable<string> substringsToRemove)
 		{
@@ -304,7 +308,7 @@ namespace Elephant.UnityLibrary.Common
 		/// </summary>
 		/// <param name="stringToTitleCase">String to title-case.</param>
 		/// <returns>Title-cased string. For example: Turns "the LONG white dog." into "The Long White Dog.".</returns>
-		/// <example>Turns "the long white dog." into "The LONG White Dog.".</example>
+		/// <example>Turns "the long white dog." into "The Long White Dog.".</example>
 		public static string ToTitleCase(string stringToTitleCase)
 		{
 			return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(stringToTitleCase.ToLower());
@@ -316,7 +320,7 @@ namespace Elephant.UnityLibrary.Common
 		/// </summary>
 		/// <param name="stringToTitleCase">String to title-case.</param>
 		/// <returns>Title-cased string. For example: Turns "the LONG white dog." into "The Long White Dog.". Returns null if <paramref name="stringToTitleCase"/> is null.</returns>
-		/// <example>Turns "the long white dog." into "The LONG White Dog.".</example>
+		/// <example>Turns "the long white dog." into "The Long White Dog.".</example>
 		public static string? ToTitleCaseNullable(string? stringToTitleCase)
 		{
 			if (stringToTitleCase == null)
